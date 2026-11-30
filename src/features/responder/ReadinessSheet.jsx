@@ -137,30 +137,30 @@ export default function ReadinessSheet({ open, onClose, readiness }) {
     <Sheet open={open} onClose={onClose} labelledBy={titleId}>
       <div className="p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${problems.length ? 'bg-warn-50 text-warn-700' : 'bg-mint-50 text-mint-700'}`}>
+          <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.15rem] ${problems.length ? 'bg-sand-100 text-warn-700' : 'bg-mint-50 text-mint-700'}`}>
             {problems.length ? <TriangleAlert size={24} aria-hidden="true" /> : <Check size={24} strokeWidth={3} aria-hidden="true" />}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-xl">
+            <h2 id={titleId} className="text-2xl font-medium leading-tight tracking-[-0.035em]">
               {problems.length ? 'Make sure alerts reach you' : "You're ready for alerts"}
             </h2>
             <p className="text-sm text-ink-3">
               {problems.length ? `${problems.length} thing${problems.length === 1 ? '' : 's'} to check` : 'Everything we can check looks good.'}
             </p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn icon-btn-float" onClick={onClose} aria-label="Close">
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <ul className="mt-4 divide-y divide-line">
+        <ul className="mt-5 space-y-2">
           {items.map((item) => {
             const Icon = item.icon;
             return (
-              <li key={item.key} className="flex items-start gap-3 py-3">
+              <li key={item.key} className="flex items-start gap-3 rounded-[1.4rem] bg-subtle p-3">
                 <span
-                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                    item.ok === true ? 'bg-mint-50 text-mint-700' : item.ok === false ? 'bg-warn-50 text-warn-700' : 'bg-navy-50 text-ink-3'
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.9rem] bg-white ${
+                    item.ok === true ? 'text-mint-700' : item.ok === false ? 'text-warn-700' : 'text-ink-3'
                   }`}
                 >
                   <Icon size={18} aria-hidden="true" />

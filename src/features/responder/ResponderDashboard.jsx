@@ -14,7 +14,9 @@ import {
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
+  Radio,
   UserPlus,
+  UserRound,
   UserRoundX,
   WifiOff,
 } from 'lucide-react';
@@ -23,17 +25,19 @@ import { HelpIconButton } from '../../components/Help.jsx';
 import { Avatar, ConfirmSheet, EmptyState, Notice, Sheet, Snackbar, Spinner, useSnackbar } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { chime, startAlertLoop, stopAlertLoop, unlockAudio } from '../../lib/alerts.js';
-import { emergencyTypeLabel } from '../../lib/emergencyTypes.js';
+import { emergencyTypeIcon, emergencyTypeLabel } from '../../lib/emergencyTypes.js';
 import { geoErrorKind, locateResponder } from '../../lib/geo.js';
 import { enablePush, notificationPermission, onServiceWorkerMessage, showLocalAlert, syncPush } from '../../lib/push.js';
 import { useEmergencySocket, useSocketConnected } from '../../lib/socket.js';
 import { getStoredResponderId, local, RESPONDER_KEY } from '../../lib/storage.js';
-import { formatISTTime } from '../../lib/time.js';
+import { formatISTTime, parseServerTime } from '../../lib/time.js';
 import { useWakeLock } from '../../lib/useWakeLock.js';
 import AlertCard, { NewAlertSheet } from './AlertCard.jsx';
-import MissionCard, { MissionMapSheet } from './MissionCard.jsx';
+import MissionCard, { MissionGlass, MissionMapSheet } from './MissionCard.jsx';
 import ReadinessSheet, { useAlertReadiness } from './ReadinessSheet.jsx';
-import { ImpactSheet, ImpactTeaser, useImpact } from './ResponderRecord.jsx';
+import { ImpactSheet, useImpact } from './ResponderRecord.jsx';
+import { RoleBadge } from './roles.jsx';
+import { BigStat, CardRow, GlassCard, IconTile, KeyButton, Pin3D, ProgressDiscs, Stage, StackTitle, TimelineRow, Tray } from '../../components/studio.jsx';
 import MapView from '../../components/MapView.jsx';
 
 // How the page stays current. Alerts arrive by socket the moment they are sent; the 4 s poll and the
@@ -108,45 +112,14 @@ function OnlineToggle({ online, busy, onToggle }) {
   );
 }
 
-/** Shown when you are online and nothing needs you: calm, and one glance tells you it is working. */
-function ListeningHero({ lastSync, connected, pushReady, wakeHeld }) {
-  const tip = wakeHeld
-    ? 'This screen stays on while you are online.'
-    : pushReady
-      ? "You'll get a notification even if the screen is off."
-      : 'Keep this screen on so alerts reach you.';
-  return (
-    <section aria-label="Listening for alerts" className="card flex flex-col items-center rounded-[2rem] px-6 py-12 text-center">
-      <div aria-hidden="true" className="relative flex h-44 w-44 items-center justify-center">
-        {[0, 1, 2].map((index) => (
-          <span
-            key={index}
-            className="absolute inset-0 animate-ring-out rounded-full border-2 border-mint-500/60"
-            style={{ animationDelay: `${index}s` }}
-          />
-        ))}
-        <span className="relative flex h-16 w-16 items-center justify-center rounded-[1.4rem] bg-mint-500 text-white shadow-float">
-          <ShieldCheck size={30} strokeWidth={2.4} />
-        </span>
-      </div>
-      <h2 className="mt-3 text-2xl">Listening for emergencies</h2>
-      <p className="mt-0.5 text-sm text-ink-2">Within 2 km of you</p>
-      <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-3 tnum">
-        {connected ? (
-          <>
-            <span className="h-2 w-2 rounded-full bg-mint-500" aria-hidden="true" />
-            Live{lastSync ? ` · checked ${formatISTTime(lastSync)}` : ''}
-          </>
-        ) : (
-          <>
-            <WifiOff size={13} aria-hidden="true" />
-            Reconnecting…
-          </>
-        )}
-      </p>
-      <p className="mt-1 text-xs font-semibold text-ink-3">{tip}</p>
-    </section>
-  );
+const DAY_PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+
+/** { day: '24', month: 'Nov' } in India time, for the big timeline dates. */
+function shortDate(value) {
+  const time = parseServerTime(value);
+  if (time === null) return { day: '–', month: '' };
+  const parts = Object.fromEntries(DAY_PARTS.formatToParts(new Date(time)).map((part) => [part.type, part.value]));
+  return { day: parts.day, month: parts.month };
 }
 
 /** Where alerts can reach you from: your position and the 2 km area around it. */
@@ -738,45 +711,36 @@ export default function ResponderDashboard() {
 
   // ---------- render ----------
   const needsAttention = online && readiness.problems.length > 0;
+  const firstName = current?.name?.replace(/^(dr\.?\s+)/i, '').split(/\s+/)[0] ?? '';
+  const activeMissions = missions.filter((item) => item.status !== 'resolved');
+  const heroMission = activeMissions[0] ?? missions[0] ?? null;
 
   const header = current && (
     <header className="glass sticky top-0 z-[1050] lg:bg-transparent lg:backdrop-blur-none">
-      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-2 px-4 sm:px-6">
         <button
           type="button"
           onClick={() => setAccountOpen(true)}
           aria-haspopup="dialog"
-          className="flex min-w-0 items-center gap-2.5 rounded-[1.1rem] bg-surface py-1 pl-1 pr-2.5 text-left shadow-card transition hover:shadow-float"
+          className="flex min-w-0 items-center gap-2.5 rounded-[1.1rem] bg-surface py-1 pl-1 pr-3 text-left shadow-card transition hover:shadow-float"
         >
           <Avatar name={current.name} size={38} />
           <span className="hidden min-w-0 sm:block">
-            <span className="block max-w-32 truncate font-semibold leading-tight">{current.name}</span>
+            <span className="block max-w-36 truncate text-sm font-medium leading-tight">{current.name}</span>
             <span className="block text-xs text-ink-3">{current.role}</span>
           </span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3" />
         </button>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-2">
           {needsAttention && (
             <button
               type="button"
               onClick={() => setReadinessOpen(true)}
-              className="flex h-11 items-center gap-1.5 rounded-[1rem] bg-sand-200 px-3.5 text-sm font-semibold text-ink"
+              className="flex h-11 items-center gap-1.5 rounded-[1rem] bg-sand-200 px-3.5 text-sm font-medium text-ink"
               aria-label={`${readiness.problems.length} thing${readiness.problems.length === 1 ? '' : 's'} to check so alerts reach you`}
             >
               <TriangleAlert size={16} aria-hidden="true" />
               <span className="hidden min-[400px]:inline">Check alerts</span>
-            </button>
-          )}
-          {current.verified && (
-            <button
-              type="button"
-              onClick={() => setImpactOpen(true)}
-              aria-haspopup="dialog"
-              className="flex h-11 items-center gap-1.5 rounded-[1rem] bg-surface px-3.5 text-sm font-semibold text-ink shadow-card transition hover:shadow-float [&_svg]:text-urgent-600"
-            >
-              <HandHeart size={17} aria-hidden="true" />
-              <span className="hidden sm:inline">Your impact</span>
-              <span className="sr-only sm:hidden">Your impact</span>
             </button>
           )}
           {current.verified && <OnlineToggle online={online} busy={toggling} onToggle={() => (online ? goOffline() : goOnline())} />}
@@ -790,9 +754,9 @@ export default function ResponderDashboard() {
   let simpleBody = null;
   if (listState === 'loading') {
     simpleBody = (
-      <div className="flex items-center justify-center gap-3 py-24" role="status">
-        <Spinner size={26} className="text-navy-700" />
-        <span className="text-lg font-semibold">Loading your dashboard…</span>
+      <div className="flex items-center gap-3 py-24" role="status">
+        <Spinner size={24} className="text-ink-2" />
+        <span className="text-lg font-medium">Loading your dashboard…</span>
       </div>
     );
   } else if (listState === 'error') {
@@ -812,216 +776,274 @@ export default function ResponderDashboard() {
     );
   } else if (!current) {
     simpleBody = (
-      <div className="card">
-        <EmptyState
-          icon={UserRoundX}
-          title="No verified responders yet"
-          action={
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <Link to="/responder/register" className="btn btn-dark">
-                Join as a responder
-              </Link>
-              <Link to="/admin" className="btn btn-soft">
-                Open admin review
-              </Link>
-            </div>
-          }
-        >
-          Register as a responder. Once an admin verifies you, you can go online here.
-        </EmptyState>
+      <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <StackTitle lines={['No verified', 'responders yet']} size="xl" />
+          <p className="mt-4 max-w-sm text-ink-2">Register as a responder. Once an admin verifies you, you can go online here.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/responder/register" className="btn btn-dark btn-lg">
+              <UserPlus size={19} aria-hidden="true" />
+              Join as a responder
+            </Link>
+            <Link to="/admin" className="btn btn-light btn-lg">
+              Open admin review
+            </Link>
+          </div>
+        </div>
+        <Stage className="w-72">
+          <Pin3D className="w-36 animate-float" />
+        </Stage>
       </div>
     );
   } else if (!current.verified) {
     const rejected = current.verification_status === 'rejected';
     simpleBody = (
-      <div className="card p-6 text-center">
-        <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${rejected ? 'bg-navy-50 text-ink-2' : 'bg-warn-50 text-warn-700'}`}>
-          {rejected ? <Ban size={28} aria-hidden="true" /> : <Clock3 size={28} aria-hidden="true" />}
-        </span>
-        <h2 className="mt-4 text-xl">{rejected ? 'Registration not approved' : 'Pending verification'}</h2>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-ink-3">
-          {rejected
-            ? "Your registration wasn't approved. You can't go online or receive alerts."
-            : 'An admin must verify your document before you can go online and receive alerts.'}
-        </p>
-        {!rejected && (
-          <ol className="mx-auto mt-6 max-w-xs space-y-3 text-left text-sm">
-            <li className="flex items-center gap-3">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-mint-500 text-white">
-                <Check size={15} strokeWidth={3} aria-hidden="true" />
-              </span>
-              <span className="font-semibold">Registration submitted</span>
-            </li>
-            <li className="flex items-center gap-3" aria-current="step">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white ring-4 ring-navy-100">2</span>
-              <span className="font-semibold">Admin reviews your document</span>
-            </li>
-            <li className="flex items-center gap-3 text-ink-3">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-line text-xs font-semibold">3</span>
-              Go online and receive alerts
-            </li>
-          </ol>
+      <div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_22rem]">
+        <div>
+          <StackTitle lines={rejected ? ['Registration', 'not approved'] : ['Almost', 'there']} size="xl" />
+          <p className="mt-4 max-w-sm text-ink-2">
+            {rejected
+              ? "Your registration wasn't approved. You can't go online or receive alerts."
+              : 'An admin must verify your document before you can go online and receive alerts.'}
+          </p>
+          {!rejected && <BigStat value={2} unit="/3" label="Admin reviews your document" className="mt-9" />}
+        </div>
+        {rejected ? (
+          <GlassCard icon={Ban} title="Not approved" subtitle="Decisions are final in this prototype." tilt={false} />
+        ) : (
+          <Tray title={['Your', 'progress']} titleId="verify-progress-title">
+            <ol className="space-y-4">
+              <TimelineRow top="Step" big="1">
+                <p className="flex items-center gap-2 font-medium">
+                  <Check size={17} strokeWidth={3} aria-hidden="true" className="text-mint-700" />
+                  Registration submitted
+                </p>
+              </TimelineRow>
+              <TimelineRow top="Step" big="2">
+                <p className="flex items-center gap-2 font-medium" aria-current="step">
+                  <Clock3 size={17} aria-hidden="true" className="text-warn-700" />
+                  Admin reviews your document
+                </p>
+              </TimelineRow>
+              <TimelineRow top="Step" big="3">
+                <p className="text-ink-3">Go online and receive alerts</p>
+              </TimelineRow>
+            </ol>
+          </Tray>
         )}
       </div>
     );
   }
 
-  const firstName = current?.name?.replace(/^(dr\.?\s+)/i, '').split(/\s+/)[0] ?? '';
-  const body = (
-    <div className="mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8">
-    <div className="space-y-6">
-      {/* Greeting and the three numbers that matter, large and light */}
-      <section aria-label="Overview" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pt-2">
-        <h2 className="text-4xl font-medium tracking-[-0.045em] sm:text-5xl">
-          Hello,
-          <br />
-          {firstName || 'responder'}
-        </h2>
-        <dl className="flex gap-7 sm:gap-10">
-          {[
-            { value: online ? incoming.length : '–', label: 'New alerts' },
-            { value: online ? missions.filter((item) => item.status !== 'resolved').length : '–', label: 'Responding' },
-            { value: '2', unit: 'km', label: 'Your area' },
-          ].map((stat) => (
-            <div key={stat.label} className="flex flex-col-reverse">
-              <dt className="mt-1.5 text-sm text-ink-3">{stat.label}</dt>
-              <dd className="num-display text-5xl sm:text-6xl">
-                {stat.value}
-                {stat.unit && <span className="ml-1 text-xl font-normal tracking-normal text-ink-3">{stat.unit}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {online && locationIssue && (
-        <Notice tone="warn" icon={LocateOff}>
-          {LOCATION_WARNINGS[locationIssue] ?? LOCATION_WARNINGS.unavailable}
-        </Notice>
-      )}
-      {online && feed && feed.location_status !== 'fresh' && feed.message && (
-        <Notice tone="warn" icon={LocateOff}>
-          {feed.message}
-        </Notice>
-      )}
-
-      {!online ? (
-        <section aria-label="Offline" className="card flex flex-col items-center rounded-[2rem] px-6 py-14 text-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-[1.6rem] bg-subtle text-ink-3">
-            <Power size={34} aria-hidden="true" />
+  // ---------- the hero: what matters most right now ----------
+  let hero;
+  if (online && heroMission) {
+    hero = <MissionGlass item={heroMission} now={now} />;
+  } else if (online) {
+    hero = (
+      <GlassCard
+        icon={Radio}
+        metaLabel="Within"
+        metaValue={
+          <>
+            2<span className="ml-1 text-xl text-white/60">km</span>
+          </>
+        }
+        title="Listening for emergencies"
+        subtitle={connected ? `Live${lastSync ? ` · checked ${formatISTTime(lastSync)}` : ''}` : 'Reconnecting…'}
+        footerLabel={wakeHeld ? 'Screen stays on while online' : readiness.pushReady ? 'Alerts reach you with the screen off' : 'Keep this screen on'}
+        footer={<ProgressDiscs done={connected ? 4 : 1} total={4} />}
+        corner={
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/12">
+            <span className={`h-3 w-3 rounded-full ${connected ? 'animate-beacon bg-mint-400' : 'bg-warn-200'}`} />
           </span>
-          <h2 className="mt-4 text-2xl">You're offline</h2>
-          <p className="mt-1 max-w-xs text-sm text-ink-3">Go online to share your location and get emergency alerts near you.</p>
-          <button type="button" className="btn btn-dark btn-lg mt-7" onClick={goOnline} disabled={toggling}>
-            {toggling ? <Spinner size={20} /> : <Power size={20} aria-hidden="true" />}
-            Go online
-          </button>
-        </section>
-      ) : feedState === 'loading' && !feed ? (
-        <div className="flex items-center justify-center gap-3 py-16" role="status">
-          <Spinner size={22} className="text-navy-700" />
-          <span className="font-semibold">Checking for nearby alerts…</span>
-        </div>
-      ) : feedState === 'error' && !feed ? (
-        <Notice
-          tone="error"
-          title="We couldn't load alerts"
-          action={
-            <button type="button" className="btn btn-light btn-sm" onClick={refreshFeed}>
-              <RefreshCw size={15} aria-hidden="true" />
-              Try again
-            </button>
-          }
-        >
-          {feedError}
-        </Notice>
-      ) : (
-        <>
-          {missions.length > 0 && (
-            <section aria-labelledby="missions-title" className="space-y-3">
-              <h2 id="missions-title" className="section-title">
-                You are responding
-              </h2>
-              {missions.map((item) => (
-                <MissionCard
-                  key={item.id}
-                  item={item}
-                  myId={currentId}
-                  myName={current?.name}
-                  now={now}
-                  busyAction={busy[item.id]}
-                  onMap={(target) => setMapItemId(target.id)}
-                  onAmbulance={(target) => setConfirm({ kind: 'ambulance', item: target })}
-                  onHandled={(target) => setConfirm({ kind: 'handled', item: target })}
-                  onCannot={(target) => setConfirm({ kind: 'cannot', item: target })}
-                />
-              ))}
-            </section>
-          )}
+        }
+      />
+    );
+  } else {
+    hero = (
+      <GlassCard icon={Power} title="You're offline" subtitle="Go online to share your location and get emergency alerts near you.">
+        <button type="button" className="btn btn-sand w-full" onClick={goOnline} disabled={toggling}>
+          {toggling ? <Spinner size={18} /> : <Power size={18} aria-hidden="true" />}
+          Go online
+        </button>
+      </GlassCard>
+    );
+  }
 
-          {incoming.length > 0 && (
-            <section aria-labelledby="new-alerts-title">
-              <div className="mb-2.5 flex items-center gap-2">
-                <h2 id="new-alerts-title" className="section-title">
-                  New alerts
-                </h2>
-                <span className="min-w-6 rounded-full bg-urgent-600 px-1.5 text-center text-xs font-semibold leading-6 text-white tnum">
-                  {incoming.length}
-                </span>
-                <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-ink-3 tnum" role="status">
-                  <span className={`h-2 w-2 rounded-full ${connected ? 'bg-mint-500' : 'bg-warn-700'}`} aria-hidden="true" />
-                  {connected ? 'Live' : 'Reconnecting…'}
-                </span>
-              </div>
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {incoming.map((item) => (
-                  <li key={item.id}>
-                    <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+  const statValue = !online || !feed ? '–' : activeMissions.length > 0 ? activeMissions.length : incoming.length;
+  const statLabel = !online ? 'Offline: no alerts' : activeMissions.length > 0 ? 'Emergency you are responding to' : 'New alerts near you';
+  const recent = impact?.recent ?? [];
 
-          {missions.length === 0 && incoming.length === 0 && (
-            <ListeningHero lastSync={lastSync} connected={connected} pushReady={readiness.pushReady} wakeHeld={wakeHeld} />
-          )}
+  const body = (
+    <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-16 pt-2 sm:px-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="min-w-0 space-y-10">
+        {(online && locationIssue) || (online && feed && feed.location_status !== 'fresh' && feed.message) ? (
+          <div className="space-y-3 lg:max-w-2xl">
+            {online && locationIssue && (
+              <Notice tone="warn" icon={LocateOff}>
+                {LOCATION_WARNINGS[locationIssue] ?? LOCATION_WARNINGS.unavailable}
+              </Notice>
+            )}
+            {online && feed && feed.location_status !== 'fresh' && feed.message && (
+              <Notice tone="warn" icon={LocateOff}>
+                {feed.message}
+              </Notice>
+            )}
+          </div>
+        ) : null}
 
-          {feedState === 'error' && feed && (
-            <p className="text-sm font-semibold text-warn-700" role="status">
-              Couldn't refresh just now. Showing the last update.
+        <div className="grid gap-8 md:grid-cols-[17rem_minmax(0,1fr)] md:items-start">
+          {/* Greeting, the one big number, and the keys */}
+          <div>
+            <StackTitle lines={['Hello,', firstName || 'responder']} size="xl" />
+            <p className="mt-4 flex items-center gap-2 text-sm text-ink-2">
+              <span className={`h-2 w-2 rounded-full ${online ? (connected ? 'bg-mint-500' : 'bg-warn-700') : 'bg-line-strong'}`} aria-hidden="true" />
+              {online ? (connected ? 'Online · within 2 km of you' : 'Reconnecting…') : 'Offline'}
             </p>
-          )}
+            <BigStat value={statValue} label={statLabel} className="mt-9" />
+            <div className="mt-9 flex flex-wrap gap-4 md:max-w-[11.5rem]">
+              <KeyButton
+                icon={Power}
+                label={online ? 'Go offline' : 'Go online'}
+                onClick={() => (online ? goOffline() : goOnline())}
+                tone={online ? 'light' : 'dark'}
+                busy={toggling}
+              />
+              <KeyButton icon={HandHeart} label="Your impact" onClick={() => setImpactOpen(true)} tone="red" />
+              <KeyButton icon={BellRing} label="Alert check" onClick={() => setReadinessOpen(true)} active={needsAttention} />
+              <KeyButton icon={UserRound} label="Account" onClick={() => setAccountOpen(true)} />
+            </div>
+          </div>
 
-          {declined.length > 0 && (
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full px-2 py-2 text-sm font-semibold text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
-                <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
-                Declined <span className="tnum">({declined.length})</span>
-              </summary>
-              <ul className="mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {declined.map((item) => (
-                  <li key={item.id}>
-                    <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
-    </div>
+          {/* Hero: the pin on its stage, the glass card floating over it */}
+          <div className="relative flex min-h-[27rem] items-end justify-end pb-4 sm:min-h-[31rem]">
+            <Stage pulse={online && !heroMission} tone={online ? 'green' : 'red'} className="w-[70%] max-w-sm">
+              <Pin3D
+                tone={online && !heroMission ? 'green' : 'red'}
+                className={`w-44 animate-float sm:w-56 ${online ? '' : 'opacity-70 grayscale'}`}
+              />
+            </Stage>
+            <div className="absolute left-0 top-0 z-10 animate-float-slow">{hero}</div>
+          </div>
+        </div>
 
-    <aside aria-labelledby="shift-title" className="panel mt-8 space-y-3 p-3 lg:sticky lg:top-6 lg:mt-0">
-      <h2 id="shift-title" className="px-3 pb-1 pt-3 text-3xl font-medium tracking-[-0.04em]">
-        Your
-        <br />
-        shift
-      </h2>
-      <CoverageCard online={online} location={myLocation} connected={connected} />
-      <ReadinessCard online={online} readiness={readiness} onOpen={() => setReadinessOpen(true)} />
-      <ImpactTeaser record={impact} onOpen={() => setImpactOpen(true)} />
-    </aside>
+        {online && feedState === 'loading' && !feed && (
+          <div className="flex items-center gap-3" role="status">
+            <Spinner size={20} className="text-ink-2" />
+            <span className="font-medium">Checking for nearby alerts…</span>
+          </div>
+        )}
+        {online && feedState === 'error' && !feed && (
+          <Notice
+            tone="error"
+            title="We couldn't load alerts"
+            action={
+              <button type="button" className="btn btn-light btn-sm" onClick={refreshFeed}>
+                <RefreshCw size={15} aria-hidden="true" />
+                Try again
+              </button>
+            }
+          >
+            {feedError}
+          </Notice>
+        )}
+
+        {online && missions.length > 0 && (
+          <section aria-labelledby="missions-title" className="space-y-4">
+            <StackTitle lines={['You are', 'responding']} id="missions-title" size="md" />
+            {[...missions].sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved')).map((item) => (
+              <MissionCard
+                key={item.id}
+                item={item}
+                myId={currentId}
+                myName={current?.name}
+                now={now}
+                busyAction={busy[item.id]}
+                onMap={(target) => setMapItemId(target.id)}
+                onAmbulance={(target) => setConfirm({ kind: 'ambulance', item: target })}
+                onHandled={(target) => setConfirm({ kind: 'handled', item: target })}
+                onCannot={(target) => setConfirm({ kind: 'cannot', item: target })}
+              />
+            ))}
+          </section>
+        )}
+
+        {online && incoming.length > 0 && (
+          <CardRow
+            title={['New', 'alerts']}
+            titleId="new-alerts-title"
+            itemClassName="w-[17.5rem]"
+            action={
+              <span className="flex items-center gap-1.5 rounded-full bg-urgent-600 px-3 py-1.5 text-xs font-semibold text-white tnum">
+                <span className="h-1.5 w-1.5 animate-beacon rounded-full bg-white" aria-hidden="true" />
+                {incoming.length} new
+              </span>
+            }
+          >
+            {incoming.map((item) => (
+              <AlertCard key={item.id} item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
+            ))}
+          </CardRow>
+        )}
+
+        {online && feedState === 'error' && feed && (
+          <p className="text-sm font-medium text-warn-700" role="status">
+            Couldn't refresh just now. Showing the last update.
+          </p>
+        )}
+
+        {online && declined.length > 0 && (
+          <details className="group">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-medium text-ink-2 shadow-card hover:text-ink [&::-webkit-details-marker]:hidden">
+              <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+              Declined <span className="tnum">({declined.length})</span>
+            </summary>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {declined.map((item) => (
+                <li key={item.id}>
+                  <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+
+      <Tray title={['Your', 'shift']} titleId="shift-title" className="xl:sticky xl:top-6 xl:self-start">
+        <div className="space-y-3">
+          <CoverageCard online={online} location={myLocation} connected={connected} />
+          <ReadinessCard online={online} readiness={readiness} onOpen={() => setReadinessOpen(true)} />
+        </div>
+        <div className="mt-7 flex items-end justify-between px-2">
+          <p className="text-lg font-medium tracking-[-0.02em]">Recent responses</p>
+          <button type="button" onClick={() => setImpactOpen(true)} className="text-sm text-ink-2 underline-offset-2 hover:underline">
+            See all
+          </button>
+        </div>
+        {recent.length === 0 ? (
+          <p className="mt-3 rounded-[1.5rem] bg-white/70 p-4 text-sm text-ink-3">Your responses will appear here.</p>
+        ) : (
+          <ol className="mt-4 space-y-4">
+            {recent.slice(0, 3).map((entry) => {
+              const Icon = emergencyTypeIcon(entry.emergency_type);
+              const { day, month } = shortDate(entry.at);
+              return (
+                <TimelineRow key={entry.emergency_id} top={month} big={day}>
+                  <div className="flex items-center gap-3">
+                    <IconTile icon={Icon} tone={entry.outcome === 'resolved' ? 'mint' : 'red'} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium leading-tight">{emergencyTypeLabel(entry.emergency_type)}</p>
+                      <p className="text-xs text-ink-3">{entry.outcome === 'resolved' ? 'Handled' : 'Responded'}</p>
+                    </div>
+                    {entry.role && <RoleBadge role={entry.role} size="sm" short />}
+                  </div>
+                </TimelineRow>
+              );
+            })}
+          </ol>
+        )}
+      </Tray>
     </div>
   );
 
@@ -1031,13 +1053,13 @@ export default function ResponderDashboard() {
   return (
     <AppShell bare>
       {simpleBody ? (
-        <div className="mx-auto max-w-xl px-4">
-          <div className="flex h-16 items-center px-1">
-            <h1 className="text-xl">{current ? current.name : 'Responder'}</h1>
-            <HelpIconButton className="ml-auto lg:hidden" />
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex h-[4.5rem] items-center">
+            <p className="text-sm text-ink-3">{current ? current.name : 'Responder'}</p>
+            <HelpIconButton className="icon-btn-float ml-auto lg:hidden" />
           </div>
-          {current && <h1 className="sr-only">Responder dashboard</h1>}
-          <div className="pt-2">{simpleBody}</div>
+          <h1 className="sr-only">Responder dashboard</h1>
+          <div className="pt-4">{simpleBody}</div>
         </div>
       ) : (
         <>

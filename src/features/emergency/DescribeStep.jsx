@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { ArrowRight, Check, Plus } from 'lucide-react';
 import { BottomBar, Spinner } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
+import StepLayout from './StepLayout.jsx';
 
 const MAX_LENGTH = 240;
 const MIN_LENGTH = 3;
@@ -49,25 +50,28 @@ export default function DescribeStep({ emergency, headingRef, onDone }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="describe-title" className="pt-2">
-      <div className="flex items-center gap-3 rounded-[1.25rem] bg-mint-50 p-4" role="status">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint-500 text-white">
-          <Check size={22} strokeWidth={3} aria-hidden="true" />
-        </span>
-        <p className="text-sm text-ink-2">
-          <strong className="block text-base text-ink">Alert sent</strong>
-          Alert <span className="tnum">#{emergency.id}</span> is live. Nearby responders are being notified.
-        </p>
-      </div>
-
-      <h1 id="describe-title" ref={headingRef} tabIndex={-1} className="mt-7 text-3xl outline-none">
-        What's happening?
-      </h1>
-      <p id={hintId} className="mt-1.5 text-ink-3">
+    <StepLayout
+      title={["What's", 'happening?']}
+      headingRef={headingRef}
+      titleId="describe-title"
+      aside={
+        <div className="flex items-center gap-3" role="status">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-mint-500 text-white">
+            <Check size={20} strokeWidth={3} aria-hidden="true" />
+          </span>
+          <p className="text-sm text-ink-2">
+            <span className="block font-medium text-ink">Alert sent</span>
+            Alert <span className="tnum">#{emergency.id}</span> is live.
+          </p>
+        </div>
+      }
+    >
+    <form onSubmit={submit} noValidate aria-labelledby="describe-title" className="space-y-4">
+      <p id={hintId} className="text-ink-2">
         A few words help responders know what to bring. This is required.
       </p>
 
-      <div className="mt-5">
+      <div className="card rounded-[1.9rem] p-4">
         <label htmlFor={fieldId} className="field-label">
           Describe the emergency
         </label>
@@ -101,7 +105,7 @@ export default function DescribeStep({ emergency, headingRef, onDone }) {
         )}
       </div>
 
-      <fieldset className="mt-5">
+      <fieldset className="card rounded-[1.9rem] p-4">
         <legend className="mb-2.5 text-sm font-semibold text-ink-2">Quick add</legend>
         <div className="flex flex-wrap gap-2">
           {QUICK_WORDS.map((word) => (
@@ -121,5 +125,6 @@ export default function DescribeStep({ emergency, headingRef, onDone }) {
         </button>
       </BottomBar>
     </form>
+    </StepLayout>
   );
 }

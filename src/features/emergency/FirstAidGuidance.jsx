@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Ban, Droplet, HandHeart, HeartPulse, Phone, RefreshCw, ShieldAlert, Sparkles, Wind } from 'lucide-react';
+import { CardRow, IconTile, MiniCard, Orbs } from '../../components/studio.jsx';
 import { api } from '../../lib/api.js';
 import { fallbackGuideFor, fixedGuideFor, SAFETY_MESSAGE } from '../../lib/firstAid.js';
 import { AI_GUIDANCE_PREFIX, session } from '../../lib/storage.js';
@@ -78,150 +79,127 @@ function iconFor(text) {
   return ICON_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? HandHeart;
 }
 
-/** Renders "Label: text" items with the label emphasised. */
-function Item({ text, labelClass = 'text-ink' }) {
+/** "Label: text" -> a short title and the rest; plain steps use their first few words as the title. */
+function splitStep(text) {
   const split = text.indexOf(': ');
-  if (split > 0 && split < 40) {
-    return (
-      <>
-        <strong className={`block font-display text-lg font-semibold leading-tight ${labelClass}`}>{text.slice(0, split)}</strong>
-        <span>{text.slice(split + 2)}</span>
-      </>
-    );
-  }
-  return <span>{text}</span>;
+  if (split > 0 && split < 40) return { title: text.slice(0, split), body: text.slice(split + 2) };
+  return { title: null, body: text };
 }
 
-function Steps({ steps }) {
+function StepCard({ step, index }) {
+  const Icon = iconFor(step);
+  const { title, body } = splitStep(step);
   return (
-    <ol className="space-y-3.5">
-      {steps.map((step, index) => {
-        const Icon = iconFor(step);
-        return (
-          <li key={step} className="flex items-start gap-3.5">
-            <span className="relative mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-subtle text-urgent-600">
-              <Icon size={24} strokeWidth={2.4} aria-hidden="true" />
-              <span
-                aria-hidden="true"
-                className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-800 text-[11px] font-semibold text-white ring-2 ring-white tnum"
-              >
-                {index + 1}
-              </span>
-            </span>
-            <p className="min-w-0 pt-0.5 text-base leading-snug text-ink-2">
-              <span className="sr-only">Step {index + 1}: </span>
-              <Item text={step} />
-            </p>
-          </li>
-        );
-      })}
-    </ol>
+    <MiniCard
+      icon={Icon}
+      meta={<span className="tnum">Step {index + 1}</span>}
+      title={title ?? body}
+      className="min-h-[13.5rem]"
+      footer={
+        <Orbs
+          items={[
+            { icon: Icon, tone: index % 2 ? 'sky' : 'sand' },
+            { tone: index % 2 ? 'sand' : 'sky' },
+          ]}
+        />
+      }
+    >
+      <span className="sr-only">Step {index + 1}: </span>
+      {title ? <span className="leading-snug">{body}</span> : null}
+    </MiniCard>
   );
 }
 
-function DoNots({ items }) {
+function DoNotCard({ items }) {
   if (!items?.length) return null;
   return (
-    <div className="mt-6 rounded-[1.4rem] bg-sand-50 p-4">
-      <p className="mb-2.5 text-sm font-semibold text-warn-700">Please don't</p>
-      <ul className="space-y-2">
+    <article className="flex h-full min-h-[13.5rem] flex-col rounded-[1.9rem] bg-sand-100 p-4">
+      <div className="flex items-start justify-between">
+        <IconTile icon={Ban} tone="white" />
+        <span className="pt-1 text-sm text-ink-2">Avoid</span>
+      </div>
+      <p className="mt-5 text-lg font-medium leading-tight tracking-[-0.02em]">Please don't</p>
+      <ul className="mt-2 space-y-1.5 text-sm text-ink-2">
         {items.map((item) => (
-          <li key={item} className="flex gap-2.5 text-sm font-medium text-ink-2">
-            <Ban size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-warn-700" />
+          <li key={item} className="flex gap-2">
+            <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warn-700" />
             <span>{item.includes(': ') ? item.slice(item.indexOf(': ') + 2) : item}</span>
           </li>
         ))}
       </ul>
+    </article>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="card h-[13.5rem] rounded-[1.9rem] p-4" aria-hidden="true">
+      <span className="block h-11 w-11 animate-pulse rounded-[0.95rem] bg-subtle" />
+      <span className="mt-6 block h-5 w-3/4 animate-pulse rounded-full bg-subtle" />
+      <span className="mt-2 block h-4 w-1/2 animate-pulse rounded-full bg-subtle" />
     </div>
   );
 }
 
-export default function FirstAidGuidance({ emergencyId, emergencyType, description }) {
+/**
+ * "What to do now": first-aid steps as a row of cards you can swipe through, the do-nots as a sand card
+ * at the end. Built-in guides for the four main emergencies; AI guidance (with an offline fallback) for "Other".
+ */
+export default function FirstAidGuidance({ emergencyId, emergencyType, description, className = '' }) {
   const fixed = fixedGuideFor(emergencyType);
   const isOther = emergencyType === 'Other';
   const ai = useAiGuidance(emergencyId, description, isOther && !fixed);
 
   let title = fixed?.title ?? 'Until help arrives';
-  let badge = null;
-  let body;
+  let note = null;
+  let cards;
   if (fixed) {
-    body = (
-      <>
-        <Steps steps={fixed.steps} />
-        <DoNots items={fixed.doNots} />
-      </>
-    );
+    cards = [...fixed.steps.map((step, index) => <StepCard key={step} step={step} index={index} />), <DoNotCard key="dont" items={fixed.doNots} />];
   } else if (isOther && (ai.status === 'loading' || ai.status === 'idle')) {
-    body = (
-      <div role="status" aria-busy="true">
-        <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink-2">
-          <Sparkles size={17} aria-hidden="true" className="text-mint-700" />
-          Getting guidance for what you described…
-        </p>
-        <div className="space-y-4" aria-hidden="true">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex gap-3.5">
-              <span className="h-12 w-12 shrink-0 animate-pulse rounded-2xl bg-mint-50" />
-              <span className="mt-2 h-8 flex-1 animate-pulse rounded-full bg-navy-50" />
-            </div>
-          ))}
-        </div>
-      </div>
+    note = (
+      <p className="flex items-center gap-2 text-sm text-ink-2" role="status">
+        <Sparkles size={16} aria-hidden="true" className="text-info-700" />
+        Getting guidance for what you described…
+      </p>
     );
+    cards = [0, 1, 2].map((key) => <SkeletonCard key={key} />);
   } else if (isOther && ai.status === 'ready') {
     title = ai.guidance.title || title;
-    badge = (
-      <span className="chip chip-info">
-        <Sparkles size={13} aria-hidden="true" />
-        AI-generated
-      </span>
+    note = (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
+        <span className="chip chip-info">
+          <Sparkles size={13} aria-hidden="true" />
+          AI-generated
+        </span>
+        {ai.guidance.disclaimer}
+      </p>
     );
-    body = (
-      <>
-        <Steps steps={ai.guidance.steps} />
-        <p className="mt-5 rounded-xl bg-subtle p-3 text-xs font-medium leading-relaxed text-ink-3">{ai.guidance.disclaimer}</p>
-      </>
-    );
+    cards = ai.guidance.steps.map((step, index) => <StepCard key={step} step={step} index={index} />);
   } else {
     // AI not configured, or it failed: show the closest built-in guide for what was described.
     const guide = isOther ? fallbackGuideFor(description) : fallbackGuideFor('');
     title = guide.title;
-    body = (
-      <>
-        {isOther && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle px-3.5 py-2.5 text-sm font-semibold text-ink-2">
-            <span>Showing general steps for this situation.</span>
-            <button type="button" className="inline-flex items-center gap-1.5 font-semibold text-mint-700 underline-offset-2 hover:underline" onClick={ai.retry}>
-              <RefreshCw size={15} aria-hidden="true" />
-              Try personalised
-            </button>
-          </div>
-        )}
-        <Steps steps={guide.steps} />
-        <DoNots items={guide.doNots} />
-      </>
-    );
+    if (isOther) {
+      note = (
+        <p className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
+          Showing general steps for this situation.
+          <button type="button" className="btn btn-light btn-sm" onClick={ai.retry}>
+            <RefreshCw size={15} aria-hidden="true" />
+            Try personalised
+          </button>
+        </p>
+      );
+    }
+    cards = [...guide.steps.map((step, index) => <StepCard key={step} step={step} index={index} />), <DoNotCard key="dont" items={guide.doNots} />];
   }
 
   return (
-    <section
-      aria-labelledby="first-aid-title"
-      className="card relative overflow-hidden rounded-[2rem] p-5 sm:p-7"
-    >
-            <div className="relative mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-urgent-50 text-urgent-600">
-          <HeartPulse size={23} strokeWidth={2.4} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink-3">What to do now</p>
-          <h2 id="first-aid-title" className="truncate text-2xl font-medium tracking-[-0.035em] text-ink">
-            {title}
-          </h2>
-        </div>
-        {badge}
-      </div>
-      <div className="relative">{body}</div>
-      <p className="relative mt-5 text-xs leading-relaxed text-ink-3">{SAFETY_MESSAGE}</p>
-    </section>
+    <div className={className}>
+      <CardRow title={['What to', 'do now']} titleId="first-aid-title" action={<span className="hidden text-sm text-ink-3 sm:inline">{title}</span>}>
+        {cards}
+      </CardRow>
+      {note && <div className="mt-1">{note}</div>}
+      <p className="mt-3 max-w-2xl text-xs leading-relaxed text-ink-3">{SAFETY_MESSAGE}</p>
+    </div>
   );
 }

@@ -4,10 +4,10 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, OctagonAlert, Phone, X } fr
 /* ---------------- Notice (inline) ---------------- */
 
 const NOTICE = {
-  info: { box: 'bg-info-50', icon: Info, iconClass: 'text-info-700' },
-  ok: { box: 'bg-mint-50', icon: CheckCircle2, iconClass: 'text-mint-700' },
-  warn: { box: 'bg-warn-50', icon: AlertTriangle, iconClass: 'text-warn-700' },
-  error: { box: 'bg-urgent-50', icon: OctagonAlert, iconClass: 'text-urgent-700' },
+  info: { box: 'bg-sky-50/90', icon: Info, iconClass: 'text-info-700' },
+  ok: { box: 'bg-mint-50/90', icon: CheckCircle2, iconClass: 'text-mint-700' },
+  warn: { box: 'bg-sand-50/95', icon: AlertTriangle, iconClass: 'text-warn-700' },
+  error: { box: 'bg-urgent-50/95', icon: OctagonAlert, iconClass: 'text-urgent-700' },
 };
 
 export function Notice({ tone = 'info', title, children, action, icon, className = '', live = true }) {
@@ -15,10 +15,12 @@ export function Notice({ tone = 'info', title, children, action, icon, className
   const Icon = icon ?? style.icon;
   const role = live ? (tone === 'error' ? 'alert' : 'status') : undefined;
   return (
-    <div role={role} className={`flex gap-3 rounded-2xl p-4 ${style.box} ${className}`}>
-      <Icon size={22} aria-hidden="true" className={`mt-px shrink-0 ${style.iconClass}`} />
-      <div className="min-w-0 flex-1 text-sm">
-        {title && <p className="text-base font-semibold text-ink">{title}</p>}
+    <div role={role} className={`flex gap-3 rounded-[1.5rem] p-3.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.8)] backdrop-blur-md ${style.box} ${className}`}>
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.9rem] bg-white ${style.iconClass}`}>
+        <Icon size={19} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 self-center text-sm">
+        {title && <p className="text-base font-medium text-ink">{title}</p>}
         {children && <div className={title ? 'mt-0.5 text-ink-2' : 'text-ink'}>{children}</div>}
         {action && <div className="mt-3">{action}</div>}
       </div>
@@ -46,10 +48,10 @@ export function LiveAnnouncer({ message, politeness = 'polite' }) {
 /* ---------------- Avatar ---------------- */
 
 const AVATAR_TINTS = [
+  'bg-sand-200 text-ink',
+  'bg-sky-200 text-ink',
   'bg-mint-100 text-mint-800',
-  'bg-info-50 text-info-700',
-  'bg-warn-50 text-warn-700',
-  'bg-navy-100 text-navy-800',
+  'bg-urgent-100 text-urgent-700',
 ];
 
 export function initialsOf(name = '') {
@@ -89,7 +91,7 @@ export function Switch({ checked, onChange, disabled, label, busy }) {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        checked ? 'bg-mint-700' : 'bg-ink-3'
+        checked ? 'bg-mint-500' : 'bg-line-strong'
       }`}
     >
       <span
@@ -150,9 +152,9 @@ export function Sheet({ open, onClose, labelledBy, label, children, wide = false
 }
 
 const CONFIRM_TONES = {
-  dark: { button: 'btn-dark', iconBox: 'bg-navy-50 text-navy-800' },
-  mint: { button: 'btn-mint', iconBox: 'bg-mint-50 text-mint-700' },
-  warn: { button: 'btn-dark', iconBox: 'bg-warn-50 text-warn-700' },
+  dark: { button: 'btn-dark', iconBox: 'bg-subtle text-urgent-600' },
+  mint: { button: 'btn-dark', iconBox: 'bg-mint-50 text-mint-700' },
+  warn: { button: 'btn-dark', iconBox: 'bg-sand-100 text-warn-700' },
 };
 
 /** Confirmation pop-up for irreversible actions. Focus starts on Cancel, the safe choice. */
@@ -172,18 +174,18 @@ export function ConfirmSheet({
   const style = CONFIRM_TONES[tone] ?? CONFIRM_TONES.dark;
   return (
     <Sheet open={open} onClose={busy ? undefined : onCancel} labelledBy={titleId} dismissible={!busy}>
-      <div className="px-6 pb-6 pt-5 text-center sm:pt-7">
+      <div className="px-6 pb-6 pt-5 sm:px-7 sm:pt-7">
         {Icon && (
-          <span className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${style.iconBox}`}>
-            <Icon size={30} aria-hidden="true" />
+          <span className={`mb-5 flex h-16 w-16 items-center justify-center rounded-[1.35rem] ${style.iconBox}`}>
+            <Icon size={28} aria-hidden="true" />
           </span>
         )}
-        <h2 id={titleId} className="text-xl">
+        <h2 id={titleId} className="text-3xl font-medium leading-[1.02] tracking-[-0.045em]">
           {title}
         </h2>
-        <div className="mt-2 space-y-2 text-ink-2">{children}</div>
-        <div className="mt-6 flex flex-col-reverse gap-2.5">
-          <button type="button" className="btn btn-ghost btn-lg" onClick={onCancel} disabled={busy}>
+        <div className="mt-3 space-y-2 text-ink-2">{children}</div>
+        <div className="mt-7 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+          <button type="button" className="btn btn-soft btn-lg" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
           <button type="button" className={`btn btn-lg ${style.button}`} onClick={onConfirm} disabled={busy}>
@@ -228,17 +230,17 @@ export function Snackbar({ snack, onClose, aboveNav = true }) {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className={`pointer-events-none fixed inset-x-0 z-[1200] flex justify-center px-3 lg:bottom-6 lg:pl-[88px] ${
-        aboveNav ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))]'
+      className={`pointer-events-none fixed inset-x-0 z-[1200] flex justify-center px-4 lg:bottom-6 lg:pl-[7.5rem] ${
+        aboveNav ? 'bottom-[calc(6.25rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(7rem+env(safe-area-inset-bottom))]'
       }`}
     >
       {snack && (
         <div
           key={snack.id}
-          className="pointer-events-auto flex w-full max-w-lg animate-snack-in items-start gap-3 rounded-2xl bg-navy-900 py-3 pl-4 pr-2 text-white shadow-float"
+          className="glass-dark pointer-events-auto flex w-full max-w-lg animate-snack-in items-start gap-3 rounded-[1.4rem] py-3 pl-4 pr-2 text-white"
         >
           <Icon size={22} aria-hidden="true" className={`mt-0.5 shrink-0 ${style.className}`} />
-          <p className="flex-1 py-0.5 text-sm font-semibold">{snack.text}</p>
+          <p className="flex-1 py-0.5 text-sm font-medium">{snack.text}</p>
           <button type="button" onClick={onClose} className="icon-btn -my-1 h-9 w-9 text-white hover:bg-white/10" aria-label="Dismiss message">
             <X size={18} aria-hidden="true" />
           </button>

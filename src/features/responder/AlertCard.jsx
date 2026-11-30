@@ -162,46 +162,59 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
   return (
     <Sheet open={open} onClose={onClose} labelledBy={titleId}>
       {item && (
-        <div className="p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-urgent-700">
-            <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-              <span className="absolute inset-0 animate-ping-slow rounded-full bg-urgent-500" />
-              <span className="relative h-2.5 w-2.5 rounded-full bg-urgent-600" />
-            </span>
-            New emergency nearby
-          </p>
-          <h2 id={titleId} className="mt-2 flex items-center gap-2 text-2xl">
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${emergencyTypeTint(item.emergency_type)}`}>
-              <TypeIcon size={20} aria-hidden="true" />
-            </span>
-            {emergencyTypeLabel(item.emergency_type)}
-          </h2>
-          <p className="mt-1 text-sm text-ink-3 tnum">
-            #{item.id} · reported {formatRelative(item.created_at, now)}
-          </p>
-
-          <div className="mt-4 flex gap-4">
-            <ScenePhoto item={item} className="aspect-square w-28 shrink-0 rounded-2xl sm:w-36" />
-            <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-              <p className="text-3xl font-semibold leading-none tnum">{Number(item.distance_km).toFixed(1)} km</p>
-              <p className="text-lg font-semibold text-ink-2 tnum">~{item.eta_minutes} min away</p>
+        <div className="p-3">
+          <div className="glass-dark relative overflow-hidden rounded-[1.9rem] p-5">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-urgent-500/30 blur-3xl" />
+            <p className="relative flex items-center gap-2 text-sm text-white/75">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                <span className="absolute inset-0 animate-ping-slow rounded-full bg-urgent-500" />
+                <span className="relative h-2.5 w-2.5 rounded-full bg-urgent-500" />
+              </span>
+              New emergency nearby
+            </p>
+            <div className="relative mt-5 flex items-start justify-between gap-3">
+              <span className="flex h-14 w-14 items-center justify-center rounded-[1.15rem] bg-white text-urgent-600">
+                <TypeIcon size={24} aria-hidden="true" />
+              </span>
+              <p className="text-right">
+                <span className="block text-xs text-white/60">Away</span>
+                <span className="num-display text-5xl">
+                  {Number(item.distance_km).toFixed(1)}
+                  <span className="ml-1 text-lg text-white/60">km</span>
+                </span>
+              </p>
+            </div>
+            <h2 id={titleId} className="relative mt-5 text-[1.75rem] font-medium leading-[1.05] tracking-[-0.035em] text-white">
+              {emergencyTypeLabel(item.emergency_type)}
+            </h2>
+            <p className="relative mt-1.5 text-sm text-white/65 tnum">
+              ~{item.eta_minutes} min · #{item.id} · reported {formatRelative(item.created_at, now)}
+            </p>
+            <div className="relative mt-3">
               <AmbulanceChip status={item.ambulance_arrival_status} />
             </div>
           </div>
-          {item.description && (
-            <p className="mt-3 rounded-2xl bg-subtle p-3.5 text-sm">
-              <span className="text-ink-3">Caller's note: </span>
-              <strong>{item.description}</strong>
-            </p>
-          )}
 
-          <div className="mt-5 flex flex-col gap-2.5">
+          <div className="flex gap-3 px-2 pt-4">
+            <ScenePhoto item={item} className="h-24 w-28 shrink-0 rounded-[1.2rem]" />
+            <p className="self-center text-sm text-ink-2">
+              {item.description ? (
+                <>
+                  <span className="block text-xs text-ink-3">Caller's note</span>“{item.description}”
+                </>
+              ) : (
+                'Tap the photo to see the scene.'
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5 px-2 pb-2 pt-5">
             <button type="button" className="btn btn-dark btn-lg" onClick={() => onAccept(item)} disabled={Boolean(busyAction)}>
               {busyAction === 'accept' ? <Spinner size={20} /> : <Check size={20} aria-hidden="true" />}
               Accept and respond
             </button>
             <div className="grid grid-cols-2 gap-2.5">
-              <button type="button" className="btn btn-light" onClick={() => onDecline(item)} disabled={Boolean(busyAction)}>
+              <button type="button" className="btn btn-soft" onClick={() => onDecline(item)} disabled={Boolean(busyAction)}>
                 Decline
               </button>
               <button type="button" className="btn btn-ghost" onClick={onClose}>

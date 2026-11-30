@@ -17,7 +17,7 @@ const STEP_LABELS = ['Call 108', 'Type', 'Photo', 'Send'];
 function FlowHeader({ step, onBack, onClose }) {
   return (
     <header className="glass sticky top-0 z-[1050]">
-      <div className="mx-auto flex h-[4.5rem] max-w-xl items-center gap-2 px-2 sm:px-4">
+      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center gap-3 px-4 sm:px-6">
         {step > 1 ? (
           <button type="button" className="icon-btn icon-btn-float" onClick={onBack} aria-label="Back">
             <ArrowLeft size={22} aria-hidden="true" />
@@ -27,19 +27,19 @@ function FlowHeader({ step, onBack, onClose }) {
             <X size={22} aria-hidden="true" />
           </button>
         )}
-        <nav aria-label="Alert progress" className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-ink-3">
-            Step <span className="tnum">{step}</span> of 4 · <span className="text-ink">{STEP_LABELS[step - 1]}</span>
+        <nav aria-label="Alert progress" className="min-w-0 flex-1 sm:max-w-md">
+          <p className="truncate text-xs text-ink-3">
+            Step <span className="tnum">{step}</span> of 4 · <span className="font-medium text-ink">{STEP_LABELS[step - 1]}</span>
           </p>
-          <ol className="mt-1.5 grid grid-cols-4 gap-1">
+          <ol className="mt-2 grid grid-cols-4 gap-1.5">
             {STEP_LABELS.map((label, index) => {
               const number = index + 1;
               const state = number < step ? 'done' : number === step ? 'current' : 'upcoming';
               return (
                 <li key={label} aria-current={state === 'current' ? 'step' : undefined}>
                   <span
-                    className={`block h-1.5 rounded-full transition-colors ${
-                      state === 'upcoming' ? 'bg-line' : state === 'current' ? 'bg-navy-800' : 'bg-mint-500'
+                    className={`block h-2 rounded-full transition-colors duration-500 ${
+                      state === 'upcoming' ? 'bg-white shadow-[inset_0_0_0_1px_var(--color-line-strong)]' : state === 'current' ? 'bg-sand-300' : 'bg-navy-800'
                     }`}
                   />
                   <span className="sr-only">
@@ -51,8 +51,10 @@ function FlowHeader({ step, onBack, onClose }) {
             })}
           </ol>
         </nav>
-        <HelpIconButton className="icon-btn-float" />
-        <Call108Pill />
+        <span className="ml-auto flex items-center gap-2">
+          <HelpIconButton className="icon-btn-float" />
+          <Call108Pill />
+        </span>
       </div>
     </header>
   );
@@ -210,13 +212,13 @@ export default function EmergencyFlow() {
         <FlowHeader step={step} onBack={() => setStep(step - 1)} onClose={exitToHome} />
       ) : (
         <header className="glass sticky top-0 z-[1050]">
-          <div className="mx-auto flex h-[4.5rem] max-w-xl items-center justify-end gap-2 px-2 sm:px-4">
+          <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-end gap-2 px-4 sm:px-6">
             <HelpIconButton className="icon-btn-float" />
             <Call108Pill />
           </div>
         </header>
       )}
-      <main id="main" tabIndex={-1} className="mx-auto max-w-xl px-4 pb-32 pt-2 outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-36 pt-2 outline-none sm:px-6">
         {content}
       </main>
     </div>

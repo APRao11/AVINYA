@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Ambulance, BadgeCheck, Check, Clock, Home, Map as MapIcon, ShieldCheck, Users, WifiOff, X } from 'lucide-react';
+import { Ambulance, Check, Clock, FileText, Home, Map as MapIcon, Phone, Radio, Send, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { HelpIconButton } from '../../components/Help.jsx';
 import MapView from '../../components/MapView.jsx';
+import { BigStat, GlassCard, IconTile, KeyButton, Pin3D, ProgressDiscs, Stage, StackTitle, TimelineRow, Tray } from '../../components/studio.jsx';
 import { Avatar, Call108Pill, ConfirmSheet, initialsOf, LiveAnnouncer, Notice, Sheet } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
-import { emergencyTypeIcon, emergencyTypeLabel, emergencyTypeTint } from '../../lib/emergencyTypes.js';
+import { emergencyTypeIcon, emergencyTypeLabel } from '../../lib/emergencyTypes.js';
 import { formatCoord, hasCoords } from '../../lib/geo.js';
 import { useEmergencySocket, useSocketConnected } from '../../lib/socket.js';
-import { formatIST, parseServerTime } from '../../lib/time.js';
+import { formatIST, formatISTTime, parseServerTime } from '../../lib/time.js';
 import FirstAidGuidance from './FirstAidGuidance.jsx';
-import RadarStage from './RadarStage.jsx';
 
 const POLL_MS = 3000;
 const EXPANSION_SECONDS = 30;
@@ -34,32 +34,19 @@ function ambulanceSentence(emergency) {
   return 'The ambulance is here';
 }
 
+/** "9:03 PM" -> { time: '9:03', period: 'PM' } for the big timeline numbers. */
+function timeParts(value) {
+  const text = formatISTTime(value);
+  const [time = '–', period = ''] = text.split(' ');
+  return { time, period };
+}
+
 function DetailRow({ label, children }) {
   return (
     <div className="flex justify-between gap-4 py-3">
       <dt className="text-ink-3">{label}</dt>
-      <dd className="text-right font-semibold">{children}</dd>
+      <dd className="text-right font-medium">{children}</dd>
     </div>
-  );
-}
-
-const ROUND_TONES = {
-  dark: 'bg-navy-800 text-white shadow-float hover:bg-black',
-  light: 'bg-surface text-urgent-600 shadow-card hover:shadow-float',
-  mint: 'bg-sand-200 text-ink shadow-card hover:bg-sand-300',
-  done: 'bg-mint-100 text-mint-800',
-};
-
-function RoundAction({ label, icon: Icon, tone = 'light', onClick, disabled = false }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className="group flex w-20 flex-col items-center gap-1.5 disabled:cursor-default">
-      <span
-        className={`flex h-16 w-16 items-center justify-center rounded-[1.35rem] transition group-active:scale-95 ${ROUND_TONES[tone]}`}
-      >
-        <Icon size={24} aria-hidden="true" />
-      </span>
-      <span className="text-center text-xs font-semibold leading-tight text-ink-2">{label}</span>
-    </button>
   );
 }
 
@@ -72,6 +59,7 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   const [resolvedNotice, setResolvedNotice] = useState(null);
   const [confirm, setConfirm] = useState(null); // ambulance | handled | leave
   const [mapOpen, setMapOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [withdrawn, setWithdrawn] = useState(false);
   const withdrawnTimer = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -169,21 +157,26 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   const areaKm = radius >= 2 ? 2 : 1;
 
   let headline;
+  let titleLines;
   let subline;
   if (isResolved) {
     headline = 'Situation handled';
+    titleLines = ['Situation', 'handled'];
     subline = handledSentence(handledType, handledName);
   } else if (accepted) {
     headline = `${primaryName ?? 'A responder'} is on the way`;
-    subline = [primaryRole, eta ? `about ${eta} min away` : null].filter(Boolean).join(' · ') || 'Help is coming';
+    titleLines = ['Help is', 'on the way'];
+    subline = `${primaryName ?? 'A responder'}${primaryRole ? `, ${primaryRole}` : ''}${backups > 0 ? ` · ${plural(backups, 'backup', 'backups')} also coming` : ''}`;
   } else if (radius >= 2) {
     headline = 'Searching wider';
+    titleLines = ['Searching', 'wider'];
     subline =
       matched > 0
         ? `${plural(matched, 'verified responder', 'verified responders')} alerted within 2 km. Waiting for someone to accept.`
         : "No one is very close yet. We'll keep looking. Stay with the person and keep 108 on the line.";
   } else {
     headline = 'Alerting help near you';
+    titleLines = ['Alerting', 'help near you'];
     subline =
       matched > 0
         ? `${plural(matched, 'verified responder', 'verified responders')} alerted within 1 km`
@@ -221,22 +214,15 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
 
   if (gone) {
     return (
-      <main id="main" className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
-        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-navy-50 text-navy-700">
-          <Clock size={34} aria-hidden="true" />
-        </span>
-        <h1 ref={headingRef} tabIndex={-1} className="mt-5 text-2xl outline-none">
-          This alert has ended
-        </h1>
-        <p className="mt-2 text-ink-3">Alerts close automatically after a while. If someone still needs help, call 108 or send a new alert.</p>
-        <div className="mt-7 flex w-full flex-col gap-2.5">
-          <a href="tel:108" className="btn btn-urgent btn-lg">
-            Call 108
-          </a>
-          <button type="button" className="btn btn-soft btn-lg" onClick={onExit}>
-            <Home size={20} aria-hidden="true" />
-            Return home
-          </button>
+      <main id="main" className="mx-auto flex min-h-dvh max-w-5xl flex-col items-center justify-center gap-10 px-6 py-10 md:flex-row md:justify-between">
+        <div>
+          <IconTile icon={Clock} tone="ink" size="lg" />
+          <StackTitle lines={['This alert', 'has ended']} as="h1" headingRef={headingRef} size="xl" className="mt-6" />
+          <p className="mt-4 max-w-sm text-ink-2">Alerts close automatically after a while. If someone still needs help, call 108 or send a new alert.</p>
+        </div>
+        <div className="flex gap-5">
+          <KeyButton icon={Phone} label="Call 108" href="tel:108" tone="red" />
+          <KeyButton icon={Home} label="Return home" onClick={onExit} tone="dark" />
         </div>
       </main>
     );
@@ -260,182 +246,280 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
 
   const live = connected && loadState === 'ok';
 
+  // The big number on the left and on the glass card
+  let stat;
+  if (isResolved) stat = { value: acceptedCount, label: acceptedCount === 1 ? 'responder came to help' : 'responders came to help' };
+  else if (accepted) stat = { value: eta ?? '–', unit: 'min', label: `until ${primaryName ?? 'your responder'} arrives` };
+  else if (radius < 2 && secondsLeft > 0) stat = { value: secondsLeft, unit: 's', label: 'until we search 2 km wide' };
+  else stat = { value: matched, label: `${matched === 1 ? 'responder' : 'responders'} alerted within ${areaKm} km` };
+
+  const progress = isResolved ? 4 : (accepted ? 2 : 1) + (ambulanceArrived ? 1 : 0);
+
+  // Timeline: what has happened so far, in order
+  const timeline = [
+    {
+      key: 'sent',
+      at: emergency.created_at,
+      label: 'Sent',
+      body: (
+        <div className="flex items-center gap-3">
+          <IconTile icon={Send} tone="red" />
+          <div className="min-w-0">
+            <p className="font-medium leading-tight">Alert sent</p>
+            <p className="truncate text-xs text-ink-3">{emergencyTypeLabel(emergency.emergency_type)}</p>
+          </div>
+        </div>
+      ),
+    },
+    ...(emergency.accepted_responders ?? []).map((responder) => ({
+      key: `r${responder.id}`,
+      at: responder.accepted_at,
+      label: responder.assignment_role === 'primary' ? 'Leading' : 'Backup',
+      body: (
+        <div className="flex items-center gap-3">
+          <Avatar name={responder.name} size={42} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium leading-tight">{responder.name}</p>
+            <p className="truncate text-xs text-ink-3">
+              {responder.role}
+              {responder.eta_minutes ? ` · ~${responder.eta_minutes} min` : ''}
+            </p>
+          </div>
+          <span className={`chip ${responder.assignment_role === 'primary' ? 'chip-sand' : 'chip-info'}`}>
+            {responder.assignment_role === 'primary' ? 'Primary' : 'Backup'}
+          </span>
+        </div>
+      ),
+    })),
+    ...(ambulanceArrived
+      ? [
+          {
+            key: 'ambulance',
+            at: emergency.ambulance_reported_at,
+            label: 'Arrived',
+            body: (
+              <div className="flex items-center gap-3">
+                <IconTile icon={Ambulance} tone="mint" />
+                <p className="min-w-0 text-sm font-medium leading-snug">{ambulanceSentence(emergency)}</p>
+              </div>
+            ),
+          },
+        ]
+      : []),
+    ...(isResolved
+      ? [
+          {
+            key: 'resolved',
+            at: emergency.resolved_at,
+            label: 'Closed',
+            body: (
+              <div className="flex items-center gap-3">
+                <IconTile icon={ShieldCheck} tone="mint" />
+                <p className="min-w-0 text-sm font-medium leading-snug">{handledSentence(handledType, handledName)}</p>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ].sort((a, b) => (parseServerTime(a.at) ?? 0) - (parseServerTime(b.at) ?? 0));
+
   return (
     <div className="min-h-dvh">
       <LiveAnnouncer message={announcement} />
 
-      <header className="glass sticky top-0 z-[1050]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-2 sm:px-4">
+      <header className="glass sticky top-0 z-[1050] lg:bg-transparent lg:backdrop-blur-none">
+        <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-2.5 px-4 sm:px-6">
           <button type="button" className="icon-btn icon-btn-float" onClick={requestExit} aria-label="Return home">
-            <Home size={22} aria-hidden="true" />
+            <Home size={20} aria-hidden="true" />
           </button>
           <span className="chip chip-float">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-mint-500' : 'bg-warn-700'}`} aria-hidden="true" />
+            <span className={`h-2 w-2 rounded-full ${live ? 'animate-beacon bg-mint-500' : 'bg-warn-700'}`} aria-hidden="true" />
             <span className="tnum">Alert #{id}</span>
-            <span className="font-semibold text-ink-3">{live ? 'Live' : 'Reconnecting…'}</span>
+            <span className="font-medium text-ink-3">{live ? 'Live' : 'Reconnecting…'}</span>
           </span>
-          <span className="ml-auto flex items-center gap-1">
+          <span className="ml-auto flex items-center gap-2">
             <HelpIconButton className="icon-btn-float" />
             <Call108Pill />
           </span>
         </div>
       </header>
 
-      <main id="main" className="mx-auto max-w-6xl px-4 pb-10 pt-1 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-14">
-        {/* The hero: the search itself, then the few things a bystander can do */}
-        <div className="lg:sticky lg:top-20">
-          {loadState === 'offline' && (
-            <Notice tone="warn" icon={WifiOff} className="mb-3">
-              Connection lost. We'll keep retrying. Your alert is still active. Keep 108 on the line.
-            </Notice>
-          )}
-          {withdrawn && !isResolved && (
-            <Notice tone="warn" className="mb-3">
-              {accepted
-                ? "A responder can't make it, but another is still on the way."
-                : "A responder who accepted can't make it. We're alerting others. Stay with the person and keep 108 on the line."}
-            </Notice>
-          )}
+      <main id="main" className="mx-auto max-w-7xl px-4 pb-16 pt-2 sm:px-6">
+        {(loadState === 'offline' || (withdrawn && !isResolved) || actionError) && (
+          <div className="mb-6 space-y-3 lg:max-w-2xl">
+            {loadState === 'offline' && (
+              <Notice tone="warn" icon={WifiOff}>
+                Connection lost. We'll keep retrying. Your alert is still active. Keep 108 on the line.
+              </Notice>
+            )}
+            {withdrawn && !isResolved && (
+              <Notice tone="warn">
+                {accepted
+                  ? "A responder can't make it, but another is still on the way."
+                  : "A responder who accepted can't make it. We're alerting others. Stay with the person and keep 108 on the line."}
+              </Notice>
+            )}
+            {actionError && <Notice tone="error">{actionError}</Notice>}
+          </div>
+        )}
 
-          <section aria-labelledby="live-status-title" className="pt-1 text-center">
-            <RadarStage
-              phase={phase}
-              radiusKm={radius}
-              secondsLeft={secondsLeft}
-              expansionSeconds={EXPANSION_SECONDS}
-              matched={matched}
-              scene={{ lat: emergency.latitude, lng: emergency.longitude }}
-              primary={
-                primaryOnMap
-                  ? { lat: emergency.primary_responder_latitude, lng: emergency.primary_responder_longitude, name: primaryName }
-                  : hasPrimary
-                    ? { name: primaryName }
-                    : null
-              }
-            />
-            <div className="mt-3">
-              <h1 id="live-status-title" ref={headingRef} tabIndex={-1} className="text-2xl outline-none sm:text-3xl">
-                {headline}
-              </h1>
-              <p className="mx-auto mt-1 max-w-sm text-sm font-medium text-ink-2">{subline}</p>
+        <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_25rem]">
+          <div className="min-w-0">
+            <div className="grid gap-8 md:grid-cols-[17rem_minmax(0,1fr)] md:items-start">
+              {/* Title, the one big number, and the keys */}
+              <div>
+                <StackTitle lines={titleLines} as="h1" id="live-status-title" headingRef={headingRef} size="xl" />
+                <p className="mt-4 max-w-xs text-sm text-ink-2">{subline}</p>
+                <BigStat value={stat.value} unit={stat.unit} label={stat.label} className="mt-9" />
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                {phase === 'searching' && radius < 2 && (
-                  <span className="chip chip-neutral px-3 py-1 text-sm">
-                    {secondsLeft > 0 ? (
-                      <>
-                        Searching wider in <span className="tnum font-semibold">{secondsLeft}s</span>
-                      </>
-                    ) : (
-                      'Searching wider…'
-                    )}
-                  </span>
-                )}
-                {phase === 'accepted' && backups > 0 && (
-                  <span className="chip chip-neutral px-3 py-1 text-sm tnum">
-                    <Users size={14} aria-hidden="true" />
-                    {plural(backups, 'backup', 'backups')} also coming
-                  </span>
-                )}
+                <div className="mt-9 flex flex-wrap gap-4 md:max-w-[11rem]">
+                  <KeyButton icon={MapIcon} label="View map" onClick={() => setMapOpen(true)} tone="dark" />
+                  {isResolved ? (
+                    <KeyButton icon={Home} label="Return home" onClick={onExit} />
+                  ) : (
+                    <>
+                      <KeyButton
+                        icon={ambulanceArrived ? Check : Ambulance}
+                        label={ambulanceArrived ? 'Ambulance here' : 'Ambulance arrived?'}
+                        onClick={() => setConfirm('ambulance')}
+                        tone={ambulanceArrived ? 'done' : 'red'}
+                        disabled={ambulanceArrived}
+                      />
+                      <KeyButton icon={ShieldCheck} label="All handled" onClick={() => setConfirm('handled')} tone="sand" />
+                    </>
+                  )}
+                  <KeyButton icon={FileText} label="Alert details" onClick={() => setDetailsOpen(true)} />
+                </div>
+              </div>
+
+              {/* Hero: the glossy pin on its stage, with the glass card floating over it */}
+              <div className="relative flex min-h-[27rem] items-end justify-end pb-4 sm:min-h-[31rem]">
+                <Stage pulse={phase === 'searching'} tone={isResolved ? 'green' : 'red'} className="w-[70%] max-w-sm">
+                  <Pin3D tone={isResolved ? 'green' : 'red'} className="w-44 animate-float drop-shadow-[0_30px_40px_rgb(120_10_16/0.25)] sm:w-56" />
+                </Stage>
+                <div className="absolute left-0 top-0 z-10 animate-float-slow">
+                  <GlassCard
+                    icon={TypeIcon}
+                    metaLabel={stat.unit === 's' ? 'Widening in' : accepted && !isResolved ? 'Minutes' : isResolved ? 'Helped by' : 'Alerted'}
+                    metaValue={stat.unit === 's' ? `${stat.value}s` : stat.value}
+                    title={emergencyTypeLabel(emergency.emergency_type)}
+                    subtitle={`Alert #${id} · ${formatISTTime(emergency.created_at)}`}
+                    footerLabel="Progress"
+                    footer={<ProgressDiscs done={progress} total={4} />}
+                    corner={
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/12 text-white">
+                        {ambulanceArrived ? <Ambulance size={19} aria-hidden="true" /> : <Radio size={19} aria-hidden="true" />}
+                      </span>
+                    }
+                  />
+                </div>
                 {ambulanceArrived && (
-                  <span className="chip chip-mint whitespace-normal px-3 py-1.5 text-left text-sm" role="status">
-                    <Ambulance size={15} aria-hidden="true" className="shrink-0" />
+                  <span className="chip chip-float absolute bottom-6 right-0 max-w-[15rem] whitespace-normal py-2 text-left" role="status">
+                    <Ambulance size={16} aria-hidden="true" className="shrink-0 text-mint-700" />
                     {ambulanceSentence(emergency)}
                   </span>
                 )}
               </div>
             </div>
-          </section>
 
-          {/* Quick actions as round buttons, like a phone dialer */}
-          <div className="mt-5 flex items-start justify-center gap-7">
-            <RoundAction label="View map" onClick={() => setMapOpen(true)} tone="dark" icon={MapIcon} />
-            {isResolved ? (
-              <RoundAction label="Home" onClick={onExit} tone="light" icon={Home} />
-            ) : (
-              <>
-                <RoundAction
-                  label={ambulanceArrived ? 'Ambulance here' : 'Ambulance here?'}
-                  onClick={() => setConfirm('ambulance')}
-                  tone={ambulanceArrived ? 'done' : 'light'}
-                  icon={ambulanceArrived ? Check : Ambulance}
-                  disabled={ambulanceArrived}
-                />
-                <RoundAction label="All handled" onClick={() => setConfirm('handled')} tone="mint" icon={ShieldCheck} />
-              </>
-            )}
+            <FirstAidGuidance
+              emergencyId={id}
+              emergencyType={emergency.emergency_type}
+              description={emergency.description}
+              className="mt-10"
+            />
           </div>
-          {actionError && (
-            <Notice tone="error" className="mt-4">
-              {actionError}
-            </Notice>
-          )}
-        </div>
 
-        <div className="mt-6 lg:mt-0">
-          <FirstAidGuidance emergencyId={id} emergencyType={emergency.emergency_type} description={emergency.description} />
+          {/* What has happened so far */}
+          <Tray title={['Alert', 'timeline']} titleId="timeline-title" className="xl:sticky xl:top-6 xl:self-start">
+            <ol className="space-y-4">
+              {timeline.map((entry) => {
+                const { time, period } = timeParts(entry.at);
+                return (
+                  <TimelineRow key={entry.key} top={`${period} · ${entry.label}`} big={time}>
+                    {entry.body}
+                  </TimelineRow>
+                );
+              })}
+              {!accepted && !isResolved && (
+                <TimelineRow top="Next" big="…">
+                  <div className="flex items-center gap-3">
+                    <IconTile icon={Radio} tone="sand" />
+                    <p className="text-sm font-medium leading-snug text-ink-2">Waiting for a verified responder to accept.</p>
+                  </div>
+                </TimelineRow>
+              )}
+            </ol>
+          </Tray>
         </div>
       </main>
 
       {/* The map is a pop-up, not another page: close it and you are right back here */}
       <Sheet open={mapOpen} onClose={() => setMapOpen(false)} labelledBy="map-sheet-title" wide>
-        <div className="relative">
-          <MapView
-            height="min(62dvh, 30rem)"
-            rounded="rounded-none"
-            label="Map of the emergency and the responder"
-            markers={markers}
-            route={primaryOnMap}
-            circle={!accepted && !isResolved ? { lat: emergency.latitude, lng: emergency.longitude, radiusKm: radius } : null}
-            controlsTop={12}
-            bottomInset={84}
-          >
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[650]">
-              <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface/95 p-2 pr-5 shadow-float backdrop-blur">
-                {hasPrimary ? (
-                  <>
-                    <Avatar name={primaryName ?? 'Responder'} size={44} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold leading-tight">{primaryName ?? 'Responder'}</p>
-                      <p className="truncate text-xs font-semibold text-ink-3">{primaryRole ?? 'On the way'}</p>
-                    </div>
-                    <p className="text-right text-lg font-semibold leading-none tnum">
-                      {eta ? `~${eta} min` : '—'}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-urgent-600 text-white">
-                      <BadgeCheck size={22} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold leading-tight">{isResolved ? 'Situation handled' : 'Your location'}</p>
-                      <p className="truncate text-xs font-semibold text-ink-3">
-                        {isResolved ? 'This alert is closed' : `Searching within ${areaKm} km`}
+        <div className="p-2.5">
+          <div className="relative overflow-hidden rounded-[1.6rem]">
+            <MapView
+              height="min(62dvh, 30rem)"
+              rounded="rounded-[1.6rem]"
+              label="Map of the emergency and the responder"
+              markers={markers}
+              route={primaryOnMap}
+              circle={!accepted && !isResolved ? { lat: emergency.latitude, lng: emergency.longitude, radiusKm: radius } : null}
+              controlsTop={12}
+              bottomInset={84}
+            >
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[650]">
+                <div className="glass pointer-events-auto flex items-center gap-3 rounded-[1.4rem] p-2 pr-5 shadow-float">
+                  {hasPrimary ? (
+                    <>
+                      <Avatar name={primaryName ?? 'Responder'} size={44} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium leading-tight">{primaryName ?? 'Responder'}</p>
+                        <p className="truncate text-xs text-ink-3">{primaryRole ?? 'On the way'}</p>
+                      </div>
+                      <p className="num-display text-3xl">
+                        {eta ?? '–'}
+                        <span className="ml-1 text-sm font-normal tracking-normal text-ink-3">min</span>
                       </p>
-                    </div>
-                  </>
-                )}
+                    </>
+                  ) : (
+                    <>
+                      <IconTile icon={TypeIcon} tone="white" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium leading-tight">{isResolved ? 'Situation handled' : 'Your location'}</p>
+                        <p className="truncate text-xs text-ink-3">{isResolved ? 'This alert is closed' : `Searching within ${areaKm} km`}</p>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          </MapView>
-          <button
-            type="button"
-            className="icon-btn icon-btn-float absolute left-3 top-3 z-[700] h-10 w-10"
-            onClick={() => setMapOpen(false)}
-            aria-label="Close map"
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="px-5 pb-6 pt-4">
-          <h2 id="map-sheet-title" className="section-title flex items-center gap-2.5">
-            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${emergencyTypeTint(emergency.emergency_type)}`}>
-              <TypeIcon size={19} aria-hidden="true" />
-            </span>
-            Alert details
+            </MapView>
+            <button
+              type="button"
+              className="icon-btn icon-btn-float absolute left-3 top-3 z-[700]"
+              onClick={() => setMapOpen(false)}
+              aria-label="Close map"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <h2 id="map-sheet-title" className="sr-only">
+            Map
           </h2>
-          <dl className="mt-2 divide-y divide-line text-sm">
+        </div>
+      </Sheet>
+
+      {/* Alert details: only when asked for */}
+      <Sheet open={detailsOpen} onClose={() => setDetailsOpen(false)} labelledBy="details-sheet-title">
+        <div className="px-6 pb-6 pt-6">
+          <div className="flex items-start justify-between gap-3">
+            <IconTile icon={TypeIcon} size="lg" />
+            <button type="button" className="icon-btn icon-btn-float" onClick={() => setDetailsOpen(false)} aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <StackTitle lines={['Alert', 'details']} id="details-sheet-title" size="md" className="mt-5" />
+          <dl className="mt-4 divide-y divide-line text-sm">
             <DetailRow label="Alert ID">
               <span className="tnum">#{id}</span>
             </DetailRow>

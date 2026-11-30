@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, CameraOff, Clock, Lock, Phone, RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
+import { IconTile } from '../../components/studio.jsx';
 import { BottomBar, Spinner } from '../../components/ui.jsx';
+import StepLayout from './StepLayout.jsx';
 
 const MAX_SIDE = 1280;
 const JPEG_QUALITY = 0.7;
@@ -175,13 +177,22 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
   const captured = camera === 'captured' && photo;
 
   return (
-    <section aria-labelledby="step-photo-title" className="pt-4">
-      <h1 id="step-photo-title" ref={headingRef} tabIndex={-1} className="text-3xl outline-none">
-        Photo of the scene
-      </h1>
-      <p className="mt-1.5 text-ink-3">Only if it's safe. Show the person and their surroundings.</p>
-
-      <div className="relative mt-5 aspect-[3/4] max-h-[64dvh] w-full overflow-hidden rounded-[1.75rem] bg-navy-900 shadow-float sm:aspect-[4/3]">
+    <StepLayout
+      step={3}
+      stepLabel="Photo of the scene"
+      title={['Photo of', 'the scene']}
+      subtitle="Only if it's safe. Show the person and their surroundings."
+      headingRef={headingRef}
+      titleId="step-photo-title"
+      aside={
+        <p className="flex max-w-xs items-start gap-3 text-sm text-ink-2">
+          <IconTile icon={Lock} tone="mint" size="sm" />
+          Live photo only, stamped with the time it was taken. Shared only with verified responders for this alert.
+        </p>
+      }
+    >
+    <section aria-labelledby="step-photo-title" className="card rounded-[2.25rem] p-2.5">
+      <div className="relative aspect-[3/4] max-h-[64dvh] w-full overflow-hidden rounded-[1.8rem] bg-navy-900 sm:aspect-[4/3]">
         <video
           ref={videoRef}
           playsInline
@@ -197,11 +208,11 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
 
         {(camera === 'ready' || captured) && (
           <div className="absolute inset-x-3 top-3 flex flex-wrap justify-between gap-2">
-            <span className="chip bg-navy-900/70 text-white">
+            <span className="chip bg-black/45 text-white backdrop-blur-md">
               <Lock size={13} aria-hidden="true" />
               Only verified responders see this
             </span>
-            <span className="chip bg-navy-900/70 text-white">
+            <span className="chip bg-black/45 text-white backdrop-blur-md">
               <Clock size={13} aria-hidden="true" />
               {captured ? 'Time-stamped' : 'Live'}
             </span>
@@ -233,7 +244,7 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
         {problem && (
           <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-surface p-6 text-center">
             <div role="alert" className="flex flex-col items-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-warn-50 text-warn-700">
+              <span className="flex h-16 w-16 items-center justify-center rounded-[1.3rem] bg-sand-100 text-warn-700">
                 <ProblemIcon size={28} aria-hidden="true" />
               </span>
               <p className="mt-4 text-xl font-semibold">{problem.title}</p>
@@ -253,7 +264,9 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
         )}
       </div>
 
-      <p className="mt-4 flex items-start gap-2 text-sm text-ink-3">
+    </section>
+
+      <p className="mt-4 flex items-start gap-2 px-2 text-sm text-ink-3 lg:hidden">
         <Lock size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-mint-700" />
         Live photo only, stamped with the time it was taken. Shared only with verified responders for this alert.
       </p>
@@ -270,6 +283,6 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
           </button>
         </BottomBar>
       )}
-    </section>
+    </StepLayout>
   );
 }

@@ -209,14 +209,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    /* Soft studio lighting on a light-grey canvas: a gentle glow top-left, a faint warm and cool
-       wash at the edges. Calm and clean, never plain white. */
-    background:
-      radial-gradient(70rem 42rem at 8% -12%, rgb(255 255 255 / 0.95), transparent 62%),
-      radial-gradient(46rem 34rem at 104% 6%, rgb(200 217 245 / 0.45), transparent 62%),
-      radial-gradient(44rem 30rem at 96% 108%, rgb(239 217 168 / 0.4), transparent 62%),
-      var(--color-bg);
-    background-attachment: fixed;
+    background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
@@ -225,6 +218,45 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }
+  /* ---------- Backdrop ----------
+     A soft "studio" behind every page: large pools of warm sand, cool sky and a hint of blush light
+     that drift very slowly, faint radar rings (AVINYA's "nearby" motif) and a fine film grain. It gives
+     the white cards something to lift off and the frosted glass something to blur. Fixed, behind all
+     content, still under reduced motion. */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    inset: -20%;
+    background:
+      radial-gradient(34rem 30rem at 18% 14%, rgb(246 226 182 / 0.85), transparent 70%),
+      radial-gradient(38rem 32rem at 86% 22%, rgb(196 214 246 / 0.85), transparent 70%),
+      radial-gradient(30rem 26rem at 72% 88%, rgb(250 214 216 / 0.6), transparent 70%),
+      radial-gradient(36rem 30rem at 12% 86%, rgb(214 238 224 / 0.55), transparent 70%),
+      radial-gradient(60rem 40rem at 50% 40%, rgb(255 255 255 / 0.85), transparent 70%);
+    filter: blur(24px);
+    animation: backdrop-drift 38s ease-in-out infinite alternate;
+  }
+  body::after {
+    inset: 0;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none' stroke='%23ffffff'%3E%3Ccircle cx='500' cy='500' r='110' stroke-opacity='.9' stroke-width='2'/%3E%3Ccircle cx='500' cy='500' r='200' stroke-opacity='.75' stroke-width='2'/%3E%3Ccircle cx='500' cy='500' r='290' stroke-opacity='.55' stroke-width='2'/%3E%3Ccircle cx='500' cy='500' r='380' stroke-opacity='.35' stroke-width='2' stroke-dasharray='3 12' stroke-linecap='round'/%3E%3Ccircle cx='500' cy='500' r='470' stroke-opacity='.2' stroke-width='2'/%3E%3C/svg%3E")
+        calc(100% + 18rem) -22rem / 60rem 60rem no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none' stroke='%23ffffff'%3E%3Ccircle cx='500' cy='500' r='150' stroke-opacity='.7' stroke-width='2'/%3E%3Ccircle cx='500' cy='500' r='260' stroke-opacity='.45' stroke-width='2'/%3E%3Ccircle cx='500' cy='500' r='370' stroke-opacity='.25' stroke-width='2' stroke-dasharray='3 12' stroke-linecap='round'/%3E%3C/svg%3E")
+        -16rem calc(100% + 16rem) / 44rem 44rem no-repeat;
+  }
+  @media print {
+    body::before,
+    body::after {
+      display: none;
+    }
+  }
+
   h1,
   h2,
   h3 {
@@ -698,6 +730,18 @@ dialog.sheet [tabindex='-1']:focus {
   border-radius: 999px;
   background: rgb(76 127 224 / 0.22);
   animation: var(--animate-ping-slow);
+}
+
+@keyframes backdrop-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(-3%, 2%, 0) scale(1.02);
+  }
 }
 
 /* Animated dashed route between responder and scene on the map. Keyframes live outside @theme so they

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Ban, Building2, Clock3, FileText, GraduationCap, IdCard, Inbox, Mail, Phone, RefreshCw, ShieldAlert } from 'lucide-react';
 import AppShell, { TopBar } from '../../components/AppShell.jsx';
-import { Avatar, ConfirmSheet, EmptyState, Notice, Snackbar, Spinner, useSnackbar } from '../../components/ui.jsx';
+import { BigStat, StackTitle } from '../../components/studio.jsx';
+import { Avatar, ConfirmSheet, Notice, Snackbar, Spinner, useSnackbar } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { formatIST } from '../../lib/time.js';
 
@@ -31,10 +32,14 @@ function StatusChip({ status }) {
 
 function Row({ icon: Icon, label, children }) {
   return (
-    <div className="flex items-start gap-2.5 text-sm">
-      <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
-      <span className="sr-only">{label}: </span>
-      <span className="min-w-0 break-words">{children}</span>
+    <div className="flex items-center gap-3 text-sm">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.8rem] bg-subtle text-ink-2">
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs text-ink-3">{label}</span>
+        <span className="block break-words text-ink">{children}</span>
+      </span>
     </div>
   );
 }
@@ -42,21 +47,19 @@ function Row({ icon: Icon, label, children }) {
 function ApplicantCard({ responder, onDecide }) {
   const pending = responder.verification_status === 'pending';
   return (
-    <article className="card flex w-full flex-col p-5" aria-labelledby={`applicant-${responder.id}`}>
-      <div className="flex items-start gap-3">
-        <Avatar name={responder.name} size={48} />
-        <div className="min-w-0 flex-1">
-          <h3 id={`applicant-${responder.id}`} className="truncate text-base">
-            {responder.name}
-          </h3>
-          <p className="text-sm text-ink-3">{responder.role}</p>
-        </div>
+    <article className="card flex w-full flex-col rounded-[2rem] p-4 sm:p-5" aria-labelledby={`applicant-${responder.id}`}>
+      <div className="flex items-start justify-between gap-3">
+        <Avatar name={responder.name} size={52} className="rounded-[1.1rem]!" />
         <StatusChip status={responder.verification_status} />
       </div>
+      <h3 id={`applicant-${responder.id}`} className="mt-5 text-2xl font-medium leading-[1.05] tracking-[-0.035em]">
+        {responder.name}
+      </h3>
+      <p className="mt-1 text-sm text-ink-3">{responder.role}</p>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-5 space-y-2.5">
         <Row icon={GraduationCap} label="Qualification">
-          <strong>{responder.qualification}</strong>
+          {responder.qualification}
         </Row>
         <Row icon={Building2} label="Institution">
           {responder.institution}
@@ -76,25 +79,25 @@ function ApplicantCard({ responder, onDecide }) {
         <a
           href={`/api/responders/${responder.id}/document`}
           download={responder.document_filename || true}
-          className="mt-4 flex items-center gap-3 rounded-2xl bg-subtle p-3 no-underline hover:bg-navy-50"
+          className="mt-5 flex items-center gap-3 rounded-[1.4rem] bg-sand-100 p-3 no-underline transition hover:bg-sand-200"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-700">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-white text-urgent-600">
             <FileText size={20} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink">{responder.document_filename || 'Verification document'}</span>
-            <span className="block text-xs font-semibold text-info-700">Download to review</span>
+            <span className="block truncate text-sm font-medium text-ink">{responder.document_filename || 'Verification document'}</span>
+            <span className="block text-xs text-ink-2">Download to review</span>
           </span>
           <span className="sr-only">(download verification document for {responder.name})</span>
         </a>
       ) : (
-        <p className="mt-4 rounded-2xl bg-subtle p-3 text-sm text-ink-3">No document</p>
+        <p className="mt-5 rounded-[1.4rem] bg-subtle p-3 text-sm text-ink-3">No document</p>
       )}
 
-      <div className="mt-auto pt-4">
+      <div className="mt-auto pt-5">
         {pending ? (
           <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" className="btn btn-light" onClick={() => onDecide(responder, 'reject')}>
+            <button type="button" className="btn btn-soft" onClick={() => onDecide(responder, 'reject')}>
               <Ban size={17} aria-hidden="true" />
               Reject
             </button>
@@ -162,71 +165,82 @@ export default function AdminPage() {
   }
 
   const refreshButton = (
-    <button type="button" className="icon-btn" onClick={load} disabled={state === 'loading' || state === 'refreshing'} aria-label="Refresh list">
-      <RefreshCw size={20} aria-hidden="true" className={state === 'refreshing' ? 'animate-spin' : ''} />
+    <button type="button" className="icon-btn icon-btn-float" onClick={load} disabled={state === 'loading' || state === 'refreshing'} aria-label="Refresh list">
+      <RefreshCw size={19} aria-hidden="true" className={state === 'refreshing' ? 'animate-spin' : ''} />
     </button>
   );
 
   return (
-    <AppShell pageTitle="Admin review · AVINYA" topBar={<TopBar title="Verification" actions={refreshButton} />}>
-      <div className="mx-auto max-w-6xl px-4">
-        <div className="mb-4 flex items-start gap-3 rounded-2xl bg-info-50 p-3.5 text-sm text-ink-2">
-          <ShieldAlert size={19} aria-hidden="true" className="mt-px shrink-0 text-info-700" />
-          <p>Only verified responders can go online and see alerts. Decisions are final in this prototype, and admin access has no sign-in yet.</p>
+    <AppShell pageTitle="Admin review · AVINYA" topBar={<TopBar logo actions={refreshButton} />}>
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-10 pt-2 sm:px-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <StackTitle lines={['Verify', 'responders']} as="h1" size="xl" />
+          <BigStat value={counts.pending} label={counts.pending === 1 ? 'Waiting for review' : 'Waiting for review'} className="mt-9" />
+
+          <div role="group" aria-label="Filter by status" className="no-scrollbar -mx-4 mt-9 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
+            {FILTERS.map((item) => {
+              const selected = filter === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setFilter(item.key)}
+                  className={`flex shrink-0 items-center justify-between gap-4 rounded-[1.1rem] px-4 py-3 text-sm font-medium transition lg:w-full ${
+                    selected ? 'bg-sand-200 text-ink' : 'bg-surface text-ink-2 shadow-card hover:shadow-float'
+                  }`}
+                >
+                  {item.label}
+                  <span className="num-display text-xl">{counts[item.key] ?? 0}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="mt-6 flex items-start gap-2.5 text-xs text-ink-3">
+            <ShieldAlert size={16} aria-hidden="true" className="mt-px shrink-0" />
+            Only verified responders can go online and see alerts. Decisions are final in this prototype, and admin access has no sign-in yet.
+          </p>
         </div>
 
-        <div role="group" aria-label="Filter by status" className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
-          {FILTERS.map((item) => {
-            const selected = filter === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setFilter(item.key)}
-                className={`btn btn-sm shrink-0 ${selected ? 'btn-dark' : 'btn-light'}`}
-              >
-                {item.label}
-                <span className={`rounded-full px-1.5 text-xs leading-5 tnum ${selected ? 'bg-white/15' : 'bg-navy-50'}`}>{counts[item.key] ?? 0}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {state === 'loading' ? (
-          <div className="flex items-center justify-center gap-3 py-16" role="status">
-            <Spinner size={24} className="text-navy-700" />
-            <span className="font-semibold">Loading registrations…</span>
-          </div>
-        ) : state === 'error' ? (
-          <Notice
-            tone="error"
-            title="We couldn't load registrations"
-            action={
-              <button type="button" className="btn btn-light btn-sm" onClick={load}>
-                Try again
-              </button>
-            }
-          >
-            {error}
-          </Notice>
-        ) : visible.length === 0 ? (
-          <div className="card">
-            <EmptyState icon={Inbox} title={filter === 'pending' ? 'All caught up' : 'Nothing here'}>
-              {filter === 'pending' ? 'New responder registrations will appear here for review.' : 'No responders match this filter.'}
-            </EmptyState>
-          </div>
-        ) : (
-          <ul className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((responder) => (
-              <li key={responder.id} className="flex">
-                <div className="flex w-full">
+        <div className="min-w-0">
+          {state === 'loading' ? (
+            <div className="flex items-center gap-3 py-16" role="status">
+              <Spinner size={22} className="text-ink-2" />
+              <span className="font-medium">Loading registrations…</span>
+            </div>
+          ) : state === 'error' ? (
+            <Notice
+              tone="error"
+              title="We couldn't load registrations"
+              action={
+                <button type="button" className="btn btn-light btn-sm" onClick={load}>
+                  Try again
+                </button>
+              }
+            >
+              {error}
+            </Notice>
+          ) : visible.length === 0 ? (
+            <div className="flex flex-col items-start gap-6 rounded-[2.5rem] bg-white/55 p-8 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.9)] backdrop-blur-xl">
+              <span className="flex h-14 w-14 items-center justify-center rounded-[1.15rem] bg-white text-ink-2 shadow-card">
+                <Inbox size={24} aria-hidden="true" />
+              </span>
+              <StackTitle lines={filter === 'pending' ? ['All', 'caught up'] : ['Nothing', 'here']} size="md" />
+              <p className="text-ink-2">
+                {filter === 'pending' ? 'New responder registrations will appear here for review.' : 'No responders match this filter.'}
+              </p>
+            </div>
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              {visible.map((responder) => (
+                <li key={responder.id} className="flex">
                   <ApplicantCard responder={responder} onDecide={(target, decision) => setPendingDecision({ responder: target, decision })} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       <Snackbar snack={snack} onClose={hideSnack} />

@@ -96,12 +96,12 @@ function Field({ id, label, hint, error, children }) {
 
 function FormCard({ number, title, children }) {
   return (
-    <section className="card p-5 sm:p-6" aria-label={title}>
-      <h2 className="mb-4 flex items-center gap-2.5 text-lg">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white tnum" aria-hidden="true">
+    <section className="card rounded-[2rem] p-5 sm:p-6" aria-label={title}>
+      <h2 className="mb-5 flex items-end justify-between gap-3">
+        <span className="text-2xl font-medium tracking-[-0.035em]">{title}</span>
+        <span className="num-display text-4xl text-ink-3" aria-hidden="true">
           {number}
         </span>
-        {title}
       </h2>
       <div className="grid gap-4">{children}</div>
     </section>
@@ -175,20 +175,20 @@ export default function RegisterPage() {
   if (registered) {
     return (
       <AppShell pageTitle="Registration submitted · AVINYA" topBar={<TopBar title="Registration" back="/responder" />}>
-        <div className="mx-auto max-w-lg px-4 pt-4">
-          <div className="card px-6 pb-7 pt-8 text-center">
-            <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-50">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-mint-500 text-white">
-                <Check size={30} strokeWidth={3} aria-hidden="true" />
-              </span>
+        <div className="mx-auto max-w-xl px-4 pt-4">
+          <div className="card rounded-[2.25rem] px-6 pb-7 pt-7">
+            <span className="flex h-16 w-16 items-center justify-center rounded-[1.35rem] bg-mint-500 text-white">
+              <Check size={30} strokeWidth={3} aria-hidden="true" />
             </span>
-            <h2 ref={successRef} tabIndex={-1} className="mt-5 text-2xl outline-none">
-              You're almost there
+            <h2 ref={successRef} tabIndex={-1} className="mt-6 text-[2.4rem] font-medium leading-[0.98] tracking-[-0.05em] outline-none">
+              You're almost
+              <br />
+              there
             </h2>
             <p className="mt-2 text-ink-2" role="status">
               {registered.message}
             </p>
-            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-subtle p-3.5 text-left">
+            <div className="mt-6 flex items-center gap-3 rounded-[1.4rem] bg-subtle p-3.5 text-left">
               <span className="flex-1">
                 <span className="block text-xs font-semibold text-ink-3">Registered as</span>
                 <span className="block font-semibold">{registered.responder.name}</span>
@@ -280,8 +280,8 @@ export default function RegisterPage() {
                   return (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3.5 text-center text-sm font-semibold transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
-                        checked ? 'border-navy-800 bg-navy-50' : errors.role ? 'border-urgent-600 bg-urgent-50' : 'border-line bg-subtle hover:border-line-strong'
+                      className={`flex cursor-pointer flex-col items-start gap-6 rounded-[1.5rem] p-3.5 text-left text-sm font-medium transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
+                        checked ? 'bg-sand-100 ring-2 ring-ink' : errors.role ? 'bg-urgent-50 ring-2 ring-urgent-600' : 'bg-subtle hover:bg-navy-100'
                       }`}
                     >
                       <input
@@ -293,7 +293,7 @@ export default function RegisterPage() {
                         onChange={() => update('role', option.value)}
                         className="sr-only"
                       />
-                      <span className={`flex h-11 w-11 items-center justify-center rounded-full ${checked ? 'bg-navy-800 text-white' : 'bg-surface text-navy-700'}`}>
+                      <span className={`flex h-11 w-11 items-center justify-center rounded-[0.95rem] ${checked ? 'bg-navy-800 text-white' : 'bg-surface text-urgent-600'}`}>
                         <Icon size={22} aria-hidden="true" />
                       </span>
                       <span className="leading-tight">{option.value}</span>
@@ -378,11 +378,11 @@ export default function RegisterPage() {
                 Degree, registration certificate, student ID or training certificate. PDF, JPG or PNG, up to 5 MB.
               </p>
               <label
-                className={`flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-dashed p-4 transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
-                  errors.document ? 'border-urgent-600 bg-urgent-50' : file ? 'border-mint-500 bg-mint-50' : 'border-line-strong bg-subtle hover:border-ink-3'
+                className={`flex cursor-pointer items-center gap-3.5 rounded-[1.5rem] border-2 border-dashed p-4 transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
+                  errors.document ? 'border-urgent-600 bg-urgent-50' : file ? 'border-transparent bg-mint-50' : 'border-line-strong bg-sand-50 hover:border-ink-3'
                 }`}
               >
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${file ? 'bg-mint-500 text-white' : 'bg-surface text-navy-700'}`}>
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] ${file ? 'bg-mint-500 text-white' : 'bg-surface text-urgent-600'}`}>
                   {file ? <Check size={22} strokeWidth={3} aria-hidden="true" /> : <FileUp size={22} aria-hidden="true" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -420,7 +420,7 @@ export default function RegisterPage() {
           </button>
           <p className="pb-2 text-center text-sm text-ink-3">
             Already registered?{' '}
-            <Link to="/responder" className="font-semibold text-navy-700 underline underline-offset-2">
+            <Link to="/responder" className="font-medium text-ink underline underline-offset-2">
               Open your dashboard
             </Link>
           </p>
