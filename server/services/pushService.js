@@ -160,6 +160,43 @@ export function createPushService({ db, config, logger = console, sender } = {})
     return delivered;
   }
 
+  /**
+   * Once someone becomes primary, the other alerted responders who haven't answered get their
+   * "New emergency" notification replaced (same tag) with an "accept as backup" one. Once per emergency.
+   */
+  async function notifyPrimaryAssigned(emergencyId, responderIds = [], extra = {}) {
+    if (!ready || extra.assignment_role !== 'primary') return 0;
+    const key = `primary:${emergencyId}`;
+    if (notified.has(key)) return 0;
+    const emergency = sql.emergency.get(emergencyId);
+    if (!emergency || emergency.status === 'resolved') return 0;
+    remember(key);
+    const label = TYPE_LABELS[emergency.emergency_type] ?? emergency.emergency_type;
+    const who = extra.responder_name ?? 'A responder';
+    let delivered = 0;
+    for (const responderId of new Set(responderIds.filter(Boolean))) {
+      if (responderId === Number(extra.responder_id)) continue;
+      if (sql.response.get(emergencyId, responderId)) continue; // already accepted or declined
+      const user = sql.user.get(responderId);
+      if (!user || user.verified !== 1 || user.available !== 1) continue;
+      const subscriptions = sql.forResponder.all(responderId);
+      if (!subscriptions.length) continue;
+      const payload = JSON.stringify({
+        title: 'Accept as backup?',
+        body: `${who} is now the primary responder for this ${label.toLowerCase()}. You can still help as backup.`,
+        tag: `emergency-${emergencyId}`,
+        emergencyId,
+        url: '/responder',
+        kind: 'primary-assigned',
+      });
+      const results = await Promise.all(
+        subscriptions.map((subscription) => deliver(subscription, payload, { TTL: 300, urgency: 'high', topic: `em${emergencyId}` })),
+      );
+      delivered += results.filter(Boolean).length;
+    }
+    return delivered;
+  }
+
   /** Tells the primary responder that someone joined as backup. Once per (emergency, backup). */
   async function notifyBackupJoined(emergencyId, extra = {}) {
     if (!ready) return 0;
@@ -209,5 +246,5 @@ export function createPushService({ db, config, logger = console, sender } = {})
     return { sent: results.filter(Boolean).length };
   }
 
-  return { init, publicConfig, subscribe, unsubscribe, notifyNewEmergency, notifyBackupJoined, sendTest };
+  return { init, publicConfig, subscribe, unsubscribe, notifyNewEmergency, notifyPrimaryAssigned, notifyBackupJoined, sendTest };
 }

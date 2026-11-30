@@ -108,6 +108,8 @@ export async function startServer(overrides = {}) {
   const realtime = createRealtime(io, {
     onEmit: (emergencyId, reason, responderIds, extra = {}) => {
       if (reason === 'accepted') {
+        // A new primary: everyone else still deciding is asked to accept as backup instead.
+        push.notifyPrimaryAssigned(emergencyId, responderIds, extra).catch((error) => logger.warn?.(`[push] ${error.message}`));
         // Tell the primary responder (even with the app closed) that a backup has joined them.
         push.notifyBackupJoined(emergencyId, extra).catch((error) => logger.warn?.(`[push] ${error.message}`));
         return;

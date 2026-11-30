@@ -84,7 +84,7 @@ export default function AlertCard({ item, online, busyAction, now, onAccept, onD
   const declined = item.responder_status === 'rejected';
   const othersAccepted = item.accepted_count > 0;
   const busy = Boolean(busyAction);
-  const acceptLabel = declined ? 'Accept anyway' : othersAccepted ? 'Join as backup' : 'Accept';
+  const acceptLabel = declined ? (othersAccepted ? 'Accept as backup' : 'Accept anyway') : othersAccepted ? 'Accept as backup' : 'Accept';
 
   return (
     <article
@@ -106,7 +106,7 @@ export default function AlertCard({ item, online, busyAction, now, onAccept, onD
         {declined ? (
           <span className="chip chip-neutral">Declined</span>
         ) : othersAccepted ? (
-          <span className="chip chip-info">Help on the way · backup welcome</span>
+          <span className="chip chip-info">Primary assigned · backup welcome</span>
         ) : (
           <span className="chip bg-urgent-50 text-urgent-700">Needs a responder</span>
         )}
@@ -170,7 +170,7 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
                 <span className="absolute inset-0 animate-ping-slow rounded-full bg-urgent-500" />
                 <span className="relative h-2.5 w-2.5 rounded-full bg-urgent-500" />
               </span>
-              New emergency nearby
+              {item.accepted_count > 0 ? 'Primary responder assigned · backup welcome' : 'New emergency nearby'}
             </p>
             <div className="relative mt-5 flex items-start justify-between gap-3">
               <span className="flex h-14 w-14 items-center justify-center rounded-[1.15rem] bg-white text-urgent-600">
@@ -211,7 +211,7 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
           <div className="flex flex-col gap-2.5 px-2 pb-2 pt-5">
             <button type="button" className="btn btn-dark btn-lg" onClick={() => onAccept(item)} disabled={Boolean(busyAction)}>
               {busyAction === 'accept' ? <Spinner size={20} /> : <Check size={20} aria-hidden="true" />}
-              Accept and respond
+              {item.accepted_count > 0 ? 'Accept as backup' : 'Accept and respond'}
             </button>
             <div className="grid grid-cols-2 gap-2.5">
               <button type="button" className="btn btn-soft" onClick={() => onDecline(item)} disabled={Boolean(busyAction)}>

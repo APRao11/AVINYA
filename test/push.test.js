@@ -115,6 +115,30 @@ describe('web push', () => {
     assert.ok(noDevice);
   });
 
+  test('once someone is primary, the others still deciding are asked to accept as backup', async () => {
+    const lead = await onlineResponder('Backup Test Lead');
+    const deciding = await onlineResponder('Backup Test Deciding');
+    for (const [id, n] of [[lead, 40], [deciding, 41]]) {
+      await call('POST', `/api/responders/${id}/push-subscription`, { subscription: subscription(n) });
+    }
+    const created = await createEmergency();
+    const id = created.data.emergency.id;
+    await settle();
+    sent.length = 0;
+
+    assert.equal((await call('PATCH', `/api/emergencies/${id}/accept`, { responder_id: lead })).status, 200);
+    await settle();
+
+    const toDeciding = sent.filter((s) => s.sub.endpoint === subscription(41).endpoint && s.payload.kind === 'primary-assigned');
+    assert.equal(toDeciding.length, 1, 'the responder still deciding gets one accept-as-backup notification');
+    assert.equal(toDeciding[0].payload.title, 'Accept as backup?');
+    assert.equal(toDeciding[0].payload.tag, `emergency-${id}`, 'it replaces the earlier new-emergency notification');
+    assert.ok(
+      !sent.some((s) => s.sub.endpoint === subscription(40).endpoint && s.payload.kind === 'primary-assigned'),
+      'the new primary is not asked to accept as backup',
+    );
+  });
+
   test('responders who already declined are not notified again, and gone subscriptions are removed', async () => {
     const id = await onlineResponder('Will Decline');
     await call('POST', `/api/responders/${id}/push-subscription`, { subscription: subscription(20) });

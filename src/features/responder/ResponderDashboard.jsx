@@ -668,6 +668,28 @@ export default function ResponderDashboard() {
     teamSeen.current = new Map();
   }, [currentId]);
 
+  // When an alert I haven't answered gets its primary responder, say so: I can still accept as backup.
+  const primarySeen = useRef(new Map()); // incoming alert id -> accepted count last seen
+  useEffect(() => {
+    if (!feed) return;
+    const seen = primarySeen.current;
+    for (const item of incoming) {
+      const before = seen.get(item.id);
+      seen.set(item.id, item.accepted_count);
+      if (before === 0 && item.accepted_count > 0) {
+        const lead = (item.accepted_responders ?? []).find((responder) => responder.assignment_role === 'primary');
+        notify(
+          'info',
+          `${lead?.name ?? 'A responder'} is now primary for ${emergencyTypeLabel(item.emergency_type).toLowerCase()} #${item.id}. You can still accept as backup.`,
+        );
+      }
+    }
+  }, [feed, incoming, notify]);
+
+  useEffect(() => {
+    primarySeen.current = new Map();
+  }, [currentId]);
+
   // Refresh the record whenever something I took part in changes state.
   const recordKey = missions.map((item) => `${item.id}:${item.status}:${item.responder_assignment_role}`).join('|');
   const impact = useImpact(currentId, `${recordKey}:${impactOpen}`);

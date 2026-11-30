@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ambulance, Check, Clock, FileText, Home, Map as MapIcon, Phone, Radio, Send, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { HelpIconButton } from '../../components/Help.jsx';
 import MapView from '../../components/MapView.jsx';
-import { BigStat, GlassCard, IconTile, KeyButton, Pin3D, ProgressDiscs, Stage, StackTitle, TimelineRow, Tray } from '../../components/studio.jsx';
+import { IconTile, KeyButton, StackTitle, TimelineRow, Tray } from '../../components/studio.jsx';
 import { Avatar, Call108Pill, ConfirmSheet, initialsOf, LiveAnnouncer, Notice, Sheet } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { emergencyTypeIcon, emergencyTypeLabel } from '../../lib/emergencyTypes.js';
@@ -10,6 +10,7 @@ import { formatCoord, hasCoords } from '../../lib/geo.js';
 import { useEmergencySocket, useSocketConnected } from '../../lib/socket.js';
 import { formatIST, formatISTTime, parseServerTime } from '../../lib/time.js';
 import FirstAidGuidance from './FirstAidGuidance.jsx';
+import RadarStage from './RadarStage.jsx';
 
 const POLL_MS = 3000;
 const EXPANSION_SECONDS = 30;
@@ -253,7 +254,6 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   else if (radius < 2 && secondsLeft > 0) stat = { value: secondsLeft, unit: 's', label: 'until we search 2 km wide' };
   else stat = { value: matched, label: `${matched === 1 ? 'responder' : 'responders'} alerted within ${areaKm} km` };
 
-  const progress = isResolved ? 4 : (accepted ? 2 : 1) + (ambulanceArrived ? 1 : 0);
 
   // Timeline: what has happened so far, in order
   const timeline = [
@@ -365,14 +365,80 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
 
         <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_25rem]">
           <div className="min-w-0">
-            <div className="grid gap-8 md:grid-cols-[17rem_minmax(0,1fr)] md:items-start">
-              {/* Title, the one big number, and the keys */}
+            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
               <div>
-                <StackTitle lines={titleLines} as="h1" id="live-status-title" headingRef={headingRef} size="xl" />
-                <p className="mt-4 max-w-xs text-sm text-ink-2">{subline}</p>
-                <BigStat value={stat.value} unit={stat.unit} label={stat.label} className="mt-9" />
+                {/* Status: one strong card that stands apart from the page */}
+                <section
+                  aria-labelledby="live-status-title"
+                  className={`relative overflow-hidden rounded-[2.25rem] p-6 sm:p-7 ${isResolved ? 'bg-mint-500 text-white shadow-float' : 'glass-dark'}`}
+                >
+                  {!isResolved && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full blur-3xl ${accepted ? 'bg-sky-200/30' : 'bg-urgent-500/30'}`}
+                    />
+                  )}
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium">
+                      <span
+                        className={`h-2 w-2 rounded-full ${isResolved ? 'bg-white' : accepted ? 'animate-beacon bg-mint-400' : 'animate-beacon bg-urgent-500'}`}
+                        aria-hidden="true"
+                      />
+                      {isResolved ? 'Closed' : accepted ? 'Help is coming' : 'Finding help'}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-xs text-white/70">
+                      <TypeIcon size={14} aria-hidden="true" />
+                      {emergencyTypeLabel(emergency.emergency_type)}
+                    </span>
+                  </div>
 
-                <div className="mt-9 flex flex-wrap gap-4 md:max-w-[11rem]">
+                  <h1
+                    id="live-status-title"
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="relative mt-6 text-[2.25rem] font-medium leading-[1] tracking-[-0.045em] text-white outline-none sm:text-5xl"
+                  >
+                    {titleLines.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </h1>
+                  <p className="relative mt-3 max-w-sm text-sm text-white/70">{subline}</p>
+
+                  <div className="relative mt-7 flex items-end justify-between gap-4">
+                    <p>
+                      <span className="num-display text-6xl text-white sm:text-7xl">{stat.value}</span>
+                      {stat.unit && <span className="ml-1 text-xl text-white/60">{stat.unit}</span>}
+                      <span className="mt-1.5 block text-xs text-white/65">{stat.label}</span>
+                    </p>
+                    {(emergency.accepted_responders ?? []).length > 0 && (
+                      <span className="flex items-center pb-1">
+                        {emergency.accepted_responders.slice(0, 4).map((responder, index) => (
+                          <span
+                            key={responder.id}
+                            style={{ zIndex: 10 - index }}
+                            title={responder.name}
+                            className={`-ml-2.5 flex h-11 w-11 items-center justify-center rounded-full text-xs font-semibold text-ink ring-2 ring-[#2a2a2e] first:ml-0 ${
+                              responder.assignment_role === 'primary' ? 'bg-sand-200' : 'bg-sky-200'
+                            }`}
+                          >
+                            {initialsOf(responder.name)}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </div>
+
+                  {ambulanceArrived && (
+                    <p className="relative mt-5 flex items-center gap-2.5 rounded-[1.2rem] bg-white/12 p-3 text-sm" role="status">
+                      <Ambulance size={17} aria-hidden="true" className="shrink-0" />
+                      {ambulanceSentence(emergency)}
+                    </p>
+                  )}
+                </section>
+
+                <div className="mt-6 flex flex-wrap gap-4">
                   <KeyButton icon={MapIcon} label="View map" onClick={() => setMapOpen(true)} tone="dark" />
                   {isResolved ? (
                     <KeyButton icon={Home} label="Return home" onClick={onExit} />
@@ -392,62 +458,29 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
                 </div>
               </div>
 
-              {/* Hero: the straight glass card with the essentials, beside the glossy pin on its stage */}
-              <div className="@container">
-              <div className="flex flex-col items-center gap-6 @lg:flex-row @lg:items-end @lg:justify-between">
-                <div className="w-full max-w-[21rem] space-y-3 @lg:min-w-[17rem] @lg:flex-1">
-                  <GlassCard
-                    icon={TypeIcon}
-                    metaLabel={stat.unit === 's' ? 'Widening in' : accepted && !isResolved ? 'Minutes' : isResolved ? 'Helped by' : 'Alerted'}
-                    metaValue={stat.unit === 's' ? `${stat.value}s` : stat.value}
-                    title={emergencyTypeLabel(emergency.emergency_type)}
-                    subtitle={`Alert #${id} · ${formatISTTime(emergency.created_at)}`}
-                    footerLabel={(emergency.accepted_responders ?? []).length ? 'Responding' : 'Progress'}
-                    footer={
-                      (emergency.accepted_responders ?? []).length ? (
-                        <span className="flex items-center">
-                          {emergency.accepted_responders.slice(0, 4).map((responder, index) => (
-                            <span
-                              key={responder.id}
-                              style={{ zIndex: 10 - index }}
-                              title={responder.name}
-                              className={`-ml-2.5 flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold text-ink ring-2 ring-[#2a2a2e] first:ml-0 ${
-                                responder.assignment_role === 'primary' ? 'bg-sand-200' : 'bg-sky-200'
-                              }`}
-                            >
-                              {initialsOf(responder.name)}
-                            </span>
-                          ))}
-                        </span>
-                      ) : (
-                        <ProgressDiscs done={progress} total={4} />
-                      )
-                    }
-                    corner={
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/12 text-white">
-                        {ambulanceArrived ? <Ambulance size={19} aria-hidden="true" /> : <Radio size={19} aria-hidden="true" />}
-                      </span>
-                    }
-                  />
-                  {ambulanceArrived && (
-                    <p className="flex items-center gap-2.5 rounded-[1.4rem] bg-mint-50 p-3 text-sm font-medium" role="status">
-                      <Ambulance size={17} aria-hidden="true" className="shrink-0 text-mint-700" />
-                      {ambulanceSentence(emergency)}
-                    </p>
-                  )}
-                </div>
-                <Stage pulse={phase === 'searching'} tone={isResolved ? 'green' : 'red'} className="w-60 shrink-0">
-                  <Pin3D tone={isResolved ? 'green' : 'red'} className="w-36 animate-float drop-shadow-[0_30px_40px_rgb(120_10_16/0.25)] @lg:w-40" />
-                </Stage>
-              </div>
-              </div>
+              {/* The search, drawn: ripples while searching, the doctor coming in once someone accepts */}
+              <RadarStage
+                phase={phase}
+                radiusKm={radius}
+                secondsLeft={secondsLeft}
+                expansionSeconds={EXPANSION_SECONDS}
+                matched={matched}
+                scene={{ lat: emergency.latitude, lng: emergency.longitude }}
+                primary={
+                  hasPrimary
+                    ? { lat: emergency.primary_responder_latitude, lng: emergency.primary_responder_longitude, name: primaryName }
+                    : null
+                }
+                eta={eta}
+                className="mx-auto max-w-[21rem]"
+              />
             </div>
 
             <FirstAidGuidance
               emergencyId={id}
               emergencyType={emergency.emergency_type}
               description={emergency.description}
-              className="mt-10"
+              className="mt-12"
             />
           </div>
 
