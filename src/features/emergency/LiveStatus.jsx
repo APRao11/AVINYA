@@ -392,33 +392,54 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
                 </div>
               </div>
 
-              {/* Hero: the glossy pin on its stage, with the glass card floating over it */}
-              <div className="relative flex min-h-[27rem] items-end justify-end pb-4 sm:min-h-[31rem]">
-                <Stage pulse={phase === 'searching'} tone={isResolved ? 'green' : 'red'} className="w-[70%] max-w-sm">
-                  <Pin3D tone={isResolved ? 'green' : 'red'} className="w-44 animate-float drop-shadow-[0_30px_40px_rgb(120_10_16/0.25)] sm:w-56" />
-                </Stage>
-                <div className="absolute left-0 top-0 z-10 animate-float-slow">
+              {/* Hero: the straight glass card with the essentials, beside the glossy pin on its stage */}
+              <div className="@container">
+              <div className="flex flex-col items-center gap-6 @lg:flex-row @lg:items-end @lg:justify-between">
+                <div className="w-full max-w-[21rem] space-y-3 @lg:min-w-[17rem] @lg:flex-1">
                   <GlassCard
                     icon={TypeIcon}
                     metaLabel={stat.unit === 's' ? 'Widening in' : accepted && !isResolved ? 'Minutes' : isResolved ? 'Helped by' : 'Alerted'}
                     metaValue={stat.unit === 's' ? `${stat.value}s` : stat.value}
                     title={emergencyTypeLabel(emergency.emergency_type)}
                     subtitle={`Alert #${id} · ${formatISTTime(emergency.created_at)}`}
-                    footerLabel="Progress"
-                    footer={<ProgressDiscs done={progress} total={4} />}
+                    footerLabel={(emergency.accepted_responders ?? []).length ? 'Responding' : 'Progress'}
+                    footer={
+                      (emergency.accepted_responders ?? []).length ? (
+                        <span className="flex items-center">
+                          {emergency.accepted_responders.slice(0, 4).map((responder, index) => (
+                            <span
+                              key={responder.id}
+                              style={{ zIndex: 10 - index }}
+                              title={responder.name}
+                              className={`-ml-2.5 flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold text-ink ring-2 ring-[#2a2a2e] first:ml-0 ${
+                                responder.assignment_role === 'primary' ? 'bg-sand-200' : 'bg-sky-200'
+                              }`}
+                            >
+                              {initialsOf(responder.name)}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <ProgressDiscs done={progress} total={4} />
+                      )
+                    }
                     corner={
                       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/12 text-white">
                         {ambulanceArrived ? <Ambulance size={19} aria-hidden="true" /> : <Radio size={19} aria-hidden="true" />}
                       </span>
                     }
                   />
+                  {ambulanceArrived && (
+                    <p className="flex items-center gap-2.5 rounded-[1.4rem] bg-mint-50 p-3 text-sm font-medium" role="status">
+                      <Ambulance size={17} aria-hidden="true" className="shrink-0 text-mint-700" />
+                      {ambulanceSentence(emergency)}
+                    </p>
+                  )}
                 </div>
-                {ambulanceArrived && (
-                  <span className="chip chip-float absolute bottom-6 right-0 max-w-[15rem] whitespace-normal py-2 text-left" role="status">
-                    <Ambulance size={16} aria-hidden="true" className="shrink-0 text-mint-700" />
-                    {ambulanceSentence(emergency)}
-                  </span>
-                )}
+                <Stage pulse={phase === 'searching'} tone={isResolved ? 'green' : 'red'} className="w-60 shrink-0">
+                  <Pin3D tone={isResolved ? 'green' : 'red'} className="w-36 animate-float drop-shadow-[0_30px_40px_rgb(120_10_16/0.25)] @lg:w-40" />
+                </Stage>
+              </div>
               </div>
             </div>
 

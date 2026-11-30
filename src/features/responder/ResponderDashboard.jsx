@@ -33,7 +33,7 @@ import { getStoredResponderId, local, RESPONDER_KEY } from '../../lib/storage.js
 import { formatISTTime, parseServerTime } from '../../lib/time.js';
 import { useWakeLock } from '../../lib/useWakeLock.js';
 import AlertCard, { NewAlertSheet } from './AlertCard.jsx';
-import MissionCard, { MissionGlass, MissionMapSheet } from './MissionCard.jsx';
+import MissionPanel, { MissionMapSheet } from './MissionCard.jsx';
 import ReadinessSheet, { useAlertReadiness } from './ReadinessSheet.jsx';
 import { ImpactSheet, useImpact } from './ResponderRecord.jsx';
 import { RoleBadge } from './roles.jsx';
@@ -713,7 +713,6 @@ export default function ResponderDashboard() {
   const needsAttention = online && readiness.problems.length > 0;
   const firstName = current?.name?.replace(/^(dr\.?\s+)/i, '').split(/\s+/)[0] ?? '';
   const activeMissions = missions.filter((item) => item.status !== 'resolved');
-  const heroMission = activeMissions[0] ?? missions[0] ?? null;
 
   const header = current && (
     <header className="glass sticky top-0 z-[1050] lg:bg-transparent lg:backdrop-blur-none">
@@ -809,7 +808,7 @@ export default function ResponderDashboard() {
           {!rejected && <BigStat value={2} unit="/3" label="Admin reviews your document" className="mt-9" />}
         </div>
         {rejected ? (
-          <GlassCard icon={Ban} title="Not approved" subtitle="Decisions are final in this prototype." tilt={false} />
+          <GlassCard icon={Ban} title="Not approved" subtitle="Decisions are final in this prototype." />
         ) : (
           <Tray title={['Your', 'progress']} titleId="verify-progress-title">
             <ol className="space-y-4">
@@ -836,10 +835,19 @@ export default function ResponderDashboard() {
   }
 
   // ---------- the hero: what matters most right now ----------
+  const missionProps = {
+    myId: currentId,
+    myName: current?.name,
+    now,
+    onMap: (target) => setMapItemId(target.id),
+    onAmbulance: (target) => setConfirm({ kind: 'ambulance', item: target }),
+    onHandled: (target) => setConfirm({ kind: 'handled', item: target }),
+    onCannot: (target) => setConfirm({ kind: 'cannot', item: target }),
+  };
+  const resolvedMissions = missions.filter((item) => item.status === 'resolved');
+
   let hero;
-  if (online && heroMission) {
-    hero = <MissionGlass item={heroMission} now={now} />;
-  } else if (online) {
+  if (online) {
     hero = (
       <GlassCard
         icon={Radio}
@@ -916,16 +924,24 @@ export default function ResponderDashboard() {
             </div>
           </div>
 
-          {/* Hero: the pin on its stage, the glass card floating over it */}
-          <div className="relative flex min-h-[27rem] items-end justify-end pb-4 sm:min-h-[31rem]">
-            <Stage pulse={online && !heroMission} tone={online ? 'green' : 'red'} className="w-[70%] max-w-sm">
-              <Pin3D
-                tone={online && !heroMission ? 'green' : 'red'}
-                className={`w-44 animate-float sm:w-56 ${online ? '' : 'opacity-70 grayscale'}`}
-              />
-            </Stage>
-            <div className="absolute left-0 top-0 z-10 animate-float-slow">{hero}</div>
-          </div>
+          {online && activeMissions.length > 0 ? (
+            /* Responding: the mission details, your role and the few things you can do */
+            <section aria-label="You are responding" className="space-y-10 pt-2">
+              {activeMissions.map((item) => (
+                <MissionPanel key={item.id} item={item} busyAction={busy[item.id]} {...missionProps} />
+              ))}
+            </section>
+          ) : (
+            /* Waiting: the straight glass card beside the pin on its stage */
+            <div className="@container pt-2">
+              <div className="flex flex-col items-center gap-6 @lg:flex-row @lg:items-end @lg:justify-between">
+                <div className="w-full max-w-[21rem] @lg:min-w-[17rem] @lg:flex-1">{hero}</div>
+                <Stage pulse={online} tone={online ? 'green' : 'red'} className="w-60 shrink-0">
+                  <Pin3D tone={online ? 'green' : 'red'} className={`w-36 animate-float @lg:w-40 ${online ? '' : 'opacity-70 grayscale'}`} />
+                </Stage>
+              </div>
+            </div>
+          )}
         </div>
 
         {online && feedState === 'loading' && !feed && (
@@ -949,24 +965,12 @@ export default function ResponderDashboard() {
           </Notice>
         )}
 
-        {online && missions.length > 0 && (
-          <section aria-labelledby="missions-title" className="space-y-4">
-            <StackTitle lines={['You are', 'responding']} id="missions-title" size="md" />
-            {[...missions].sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved')).map((item) => (
-              <MissionCard
-                key={item.id}
-                item={item}
-                myId={currentId}
-                myName={current?.name}
-                now={now}
-                busyAction={busy[item.id]}
-                onMap={(target) => setMapItemId(target.id)}
-                onAmbulance={(target) => setConfirm({ kind: 'ambulance', item: target })}
-                onHandled={(target) => setConfirm({ kind: 'handled', item: target })}
-                onCannot={(target) => setConfirm({ kind: 'cannot', item: target })}
-              />
+        {online && resolvedMissions.length > 0 && (
+          <div className="space-y-3 lg:max-w-2xl">
+            {resolvedMissions.map((item) => (
+              <MissionPanel key={item.id} item={item} busyAction={busy[item.id]} {...missionProps} />
             ))}
-          </section>
+          </div>
         )}
 
         {online && incoming.length > 0 && (

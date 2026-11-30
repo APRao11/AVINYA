@@ -1,6 +1,6 @@
 /*
  * Studio: the building blocks of AVINYA's visual language. Big light stacked titles, huge thin numbers,
- * white square "key" buttons, a tilted dark-glass card floating over a glossy 3D illustration, horizontal
+ * white square "key" buttons, a straight dark-glass card beside a glossy 3D illustration, horizontal
  * card rows with a "< >" pill, and a soft tray with a big-date timeline.
  */
 import { Children, useId, useRef } from 'react';
@@ -134,13 +134,13 @@ export function ProgressDiscs({ done = 0, total = 4 }) {
 }
 
 /**
- * The tilted dark-glass card. Icon tile top-left, a small label with a big number top-right, a title,
+ * The dark-glass card (always straight and still). Icon tile top-left, a small label with a big number top-right, a title,
  * then a footer row. It floats gently.
  */
-export function GlassCard({ icon: Icon, metaLabel, metaValue, title, subtitle, footerLabel, footer, corner, tilt = true, className = '', children }) {
+export function GlassCard({ icon: Icon, metaLabel, metaValue, title, subtitle, footerLabel, footer, corner, className = '', children }) {
   return (
     <div
-      className={`glass-dark relative w-[min(19rem,82vw)] overflow-hidden rounded-[2rem] p-5 ${tilt ? '-rotate-[5deg]' : ''} ${className}`}
+      className={`glass-dark relative w-full max-w-[21rem] overflow-hidden rounded-[2rem] p-5 ${className}`}
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-urgent-500/20 blur-3xl" />
       <div className="relative flex items-start justify-between gap-3">
