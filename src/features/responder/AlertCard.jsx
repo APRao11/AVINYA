@@ -56,7 +56,7 @@ export function ScenePhoto({ item, className = '' }) {
 /** "0.4 km · ~2 min": the two numbers a responder decides on. */
 export function DistanceEta({ item, className = '' }) {
   return (
-    <p className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 font-extrabold tnum ${className}`}>
+    <p className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 font-semibold tnum ${className}`}>
       <span className="inline-flex items-center gap-1">
         <MapPin size={16} aria-hidden="true" className="text-ink-3" />
         {Number(item.distance_km).toFixed(1)} km
@@ -78,7 +78,7 @@ export function AmbulanceChip({ status }) {
   );
 }
 
-/** An alert waiting for your decision (or one you declined). Roomy, with the two numbers that matter up front. */
+/** An alert waiting for your decision (or one you declined), as a tall white card. */
 export default function AlertCard({ item, online, busyAction, now, onAccept, onDecline }) {
   const TypeIcon = emergencyTypeIcon(item.emergency_type);
   const declined = item.responder_status === 'rejected';
@@ -89,62 +89,67 @@ export default function AlertCard({ item, online, busyAction, now, onAccept, onD
   return (
     <article
       aria-labelledby={`alert-${item.id}-title`}
-      className={`card flex h-full flex-col overflow-hidden rounded-[1.5rem] ${declined ? 'opacity-80' : ''}`}
+      className={`card flex h-full flex-col rounded-[1.9rem] p-4 transition hover:shadow-float sm:p-5 ${declined ? 'opacity-75' : ''}`}
     >
-      <div className={`h-1.5 ${declined ? 'bg-line-strong' : othersAccepted ? 'bg-info-500' : 'bg-urgent-500'}`} aria-hidden="true" />
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="flex gap-4">
-          <ScenePhoto item={item} className="h-24 w-24 shrink-0 rounded-2xl" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {declined ? (
-                <span className="chip chip-neutral">Declined</span>
-              ) : othersAccepted ? (
-                <span className="chip chip-info">Help on the way · backup welcome</span>
-              ) : (
-                <span className="chip chip-urgent">Needs a responder</span>
-              )}
-              <AmbulanceChip status={item.ambulance_arrival_status} />
-            </div>
-            <h3 id={`alert-${item.id}-title`} className="mt-1.5 flex items-center gap-2 text-lg">
-              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${emergencyTypeTint(item.emergency_type)}`}>
-                <TypeIcon size={16} aria-hidden="true" />
-              </span>
-              <span className="truncate">{emergencyTypeLabel(item.emergency_type)}</span>
-            </h3>
-            <DistanceEta item={item} className="mt-1 text-base" />
-            <p className="mt-0.5 text-xs text-ink-3 tnum">
-              #{item.id} · {formatRelative(item.created_at, now)}
-            </p>
-          </div>
-        </div>
-
-        {item.description && (
-          <p className="mt-3.5 flex items-start gap-2.5 rounded-2xl bg-subtle p-3 text-sm text-ink-2">
-            <MessageSquareText size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
-            <span className="line-clamp-3 min-w-0 font-medium">{item.description}</span>
-          </p>
-        )}
-
-        <div className="mt-auto flex gap-2.5 pt-4">
-          <button
-            type="button"
-            className={`btn flex-1 ${declined ? 'btn-soft' : 'btn-dark'}`}
-            onClick={() => onAccept(item)}
-            disabled={!online || busy}
-          >
-            {busyAction === 'accept' ? <Spinner size={18} /> : <Check size={18} aria-hidden="true" />}
-            {acceptLabel}
-          </button>
-          {!declined && (
-            <button type="button" className="btn btn-light" onClick={() => onDecline(item)} disabled={busy}>
-              {busyAction === 'decline' ? <Spinner size={18} /> : <X size={18} aria-hidden="true" />}
-              Decline
-            </button>
-          )}
-        </div>
-        {!online && <p className="mt-2 text-xs font-semibold text-ink-3">Go online to accept alerts.</p>}
+      <div className="flex items-start justify-between gap-3">
+        <span className="tile text-urgent-600">
+          <TypeIcon size={20} aria-hidden="true" />
+        </span>
+        <span className="pt-1 text-right text-sm font-medium text-ink-2 tnum">{formatRelative(item.created_at, now)}</span>
       </div>
+
+      <h3 id={`alert-${item.id}-title`} className="mt-4 text-xl leading-tight">
+        {emergencyTypeLabel(item.emergency_type)}
+      </h3>
+      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-3 tnum">
+        #{item.id}
+        {declined ? (
+          <span className="chip chip-neutral">Declined</span>
+        ) : othersAccepted ? (
+          <span className="chip chip-info">Help on the way · backup welcome</span>
+        ) : (
+          <span className="chip bg-urgent-50 text-urgent-700">Needs a responder</span>
+        )}
+        <AmbulanceChip status={item.ambulance_arrival_status} />
+      </p>
+
+      <div className="mt-4 flex gap-3">
+        <ScenePhoto item={item} className="h-24 w-28 shrink-0 rounded-[1.2rem]" />
+        <div className="flex min-w-0 flex-col justify-center gap-2">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-sm font-semibold text-ink tnum">
+            <MapPin size={14} aria-hidden="true" />
+            {Number(item.distance_km).toFixed(1)} km
+          </span>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1.5 text-sm font-semibold text-ink tnum">
+            <Clock size={14} aria-hidden="true" />~{item.eta_minutes} min
+          </span>
+        </div>
+      </div>
+
+      {item.description && (
+        <p className="mt-3 flex items-start gap-2 text-sm text-ink-2">
+          <MessageSquareText size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
+          <span className="line-clamp-2 min-w-0">{item.description}</span>
+        </p>
+      )}
+
+      <div className="mt-auto flex gap-2 pt-5">
+        <button
+          type="button"
+          className={`btn flex-1 ${declined ? 'btn-soft' : 'btn-dark'}`}
+          onClick={() => onAccept(item)}
+          disabled={!online || busy}
+        >
+          {busyAction === 'accept' ? <Spinner size={18} /> : <Check size={18} aria-hidden="true" />}
+          {acceptLabel}
+        </button>
+        {!declined && (
+          <button type="button" className="btn btn-soft px-4" onClick={() => onDecline(item)} disabled={busy} aria-label="Decline">
+            {busyAction === 'decline' ? <Spinner size={18} /> : <X size={18} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+      {!online && <p className="mt-2 text-xs font-semibold text-ink-3">Go online to accept alerts.</p>}
     </article>
   );
 }
@@ -158,7 +163,7 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
     <Sheet open={open} onClose={onClose} labelledBy={titleId}>
       {item && (
         <div className="p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-urgent-700">
+          <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-urgent-700">
             <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
               <span className="absolute inset-0 animate-ping-slow rounded-full bg-urgent-500" />
               <span className="relative h-2.5 w-2.5 rounded-full bg-urgent-600" />
@@ -178,8 +183,8 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
           <div className="mt-4 flex gap-4">
             <ScenePhoto item={item} className="aspect-square w-28 shrink-0 rounded-2xl sm:w-36" />
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-              <p className="text-3xl font-extrabold leading-none tnum">{Number(item.distance_km).toFixed(1)} km</p>
-              <p className="text-lg font-bold text-ink-2 tnum">~{item.eta_minutes} min away</p>
+              <p className="text-3xl font-semibold leading-none tnum">{Number(item.distance_km).toFixed(1)} km</p>
+              <p className="text-lg font-semibold text-ink-2 tnum">~{item.eta_minutes} min away</p>
               <AmbulanceChip status={item.ambulance_arrival_status} />
             </div>
           </div>

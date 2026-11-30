@@ -18,7 +18,7 @@ export function Notice({ tone = 'info', title, children, action, icon, className
     <div role={role} className={`flex gap-3 rounded-2xl p-4 ${style.box} ${className}`}>
       <Icon size={22} aria-hidden="true" className={`mt-px shrink-0 ${style.iconClass}`} />
       <div className="min-w-0 flex-1 text-sm">
-        {title && <p className="text-base font-bold text-ink">{title}</p>}
+        {title && <p className="text-base font-semibold text-ink">{title}</p>}
         {children && <div className={title ? 'mt-0.5 text-ink-2' : 'text-ink'}>{children}</div>}
         {action && <div className="mt-3">{action}</div>}
       </div>
@@ -70,7 +70,7 @@ export function Avatar({ name, size = 44, className = '' }) {
     <span
       aria-hidden="true"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ${AVATAR_TINTS[hash % AVATAR_TINTS.length]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${AVATAR_TINTS[hash % AVATAR_TINTS.length]} ${className}`}
     >
       {initialsOf(name)}
     </span>
@@ -264,7 +264,7 @@ export function Call108Pill() {
 /** Sticky action area within thumb reach, like a native app's primary button. */
 export function BottomBar({ children, className = '' }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1040] border-t border-line bg-surface px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1040] bg-linear-to-t from-bg via-bg/85 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10 [&>*]:pointer-events-auto">
       <div className={`mx-auto max-w-xl ${className}`}>{children}</div>
     </div>
   );
@@ -276,11 +276,11 @@ export function EmptyState({ icon: Icon, title, children, action, className = ''
   return (
     <div className={`flex flex-col items-center px-6 py-10 text-center ${className}`}>
       {Icon && (
-        <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-navy-50 text-navy-700">
+        <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-[1.35rem] bg-subtle text-ink-2">
           <Icon size={28} aria-hidden="true" />
         </span>
       )}
-      <p className="text-lg font-extrabold">{title}</p>
+      <p className="text-lg font-semibold">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-ink-3">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>

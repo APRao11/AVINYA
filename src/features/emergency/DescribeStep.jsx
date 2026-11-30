@@ -102,7 +102,7 @@ export default function DescribeStep({ emergency, headingRef, onDone }) {
       </div>
 
       <fieldset className="mt-5">
-        <legend className="mb-2.5 text-sm font-bold text-ink-2">Quick add</legend>
+        <legend className="mb-2.5 text-sm font-semibold text-ink-2">Quick add</legend>
         <div className="flex flex-wrap gap-2">
           {QUICK_WORDS.map((word) => (
             <button key={word} type="button" className="btn btn-soft btn-sm" onClick={() => addWord(word)}>

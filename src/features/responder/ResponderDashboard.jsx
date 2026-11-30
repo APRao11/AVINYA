@@ -90,15 +90,15 @@ function OnlineToggle({ online, busy, onToggle }) {
       aria-label="Available for alerts"
       onClick={onToggle}
       disabled={busy}
-      className={`flex h-10 items-center gap-2 rounded-full pl-3.5 pr-1.5 text-sm font-extrabold transition-colors disabled:opacity-60 ${
-        online ? 'bg-mint-100 text-mint-800' : 'bg-navy-50 text-ink-2'
+      className={`flex h-11 items-center gap-2.5 rounded-[1rem] pl-4 pr-1.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+        online ? 'bg-surface text-mint-800 shadow-card' : 'bg-surface text-ink-2 shadow-card'
       }`}
     >
       {online ? 'Online' : 'Offline'}
-      <span className={`relative h-7 w-12 rounded-full transition-colors ${online ? 'bg-mint-700' : 'bg-ink-3'}`}>
+      <span className={`relative h-8 w-[3.25rem] rounded-[0.8rem] transition-colors ${online ? 'bg-mint-500' : 'bg-line-strong'}`}>
         <span
-          className={`absolute top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-[left] ${
-            online ? 'left-6' : 'left-1'
+          className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-[0.6rem] bg-white shadow transition-[left] ${
+            online ? 'left-[1.5rem]' : 'left-1'
           }`}
         >
           {busy && <Spinner size={12} className="text-ink-3" />}
@@ -116,7 +116,7 @@ function ListeningHero({ lastSync, connected, pushReady, wakeHeld }) {
       ? "You'll get a notification even if the screen is off."
       : 'Keep this screen on so alerts reach you.';
   return (
-    <section aria-label="Listening for alerts" className="card flex flex-col items-center rounded-[1.75rem] bg-linear-to-b from-mint-50 to-white px-6 py-10 text-center">
+    <section aria-label="Listening for alerts" className="card flex flex-col items-center rounded-[2rem] px-6 py-12 text-center">
       <div aria-hidden="true" className="relative flex h-44 w-44 items-center justify-center">
         {[0, 1, 2].map((index) => (
           <span
@@ -125,7 +125,7 @@ function ListeningHero({ lastSync, connected, pushReady, wakeHeld }) {
             style={{ animationDelay: `${index}s` }}
           />
         ))}
-        <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-mint-400 text-navy-900 shadow-float">
+        <span className="relative flex h-16 w-16 items-center justify-center rounded-[1.4rem] bg-mint-500 text-white shadow-float">
           <ShieldCheck size={30} strokeWidth={2.4} />
         </span>
       </div>
@@ -153,8 +153,8 @@ function ListeningHero({ lastSync, connected, pushReady, wakeHeld }) {
 function CoverageCard({ online, location, connected }) {
   const markers = location ? [{ id: 'me', kind: 'self', lat: location.latitude, lng: location.longitude, title: 'You' }] : [];
   return (
-    <section aria-labelledby="coverage-title" className="card overflow-hidden rounded-[1.5rem]">
-      <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+    <section aria-labelledby="coverage-title" className="card overflow-hidden rounded-[1.9rem] p-2">
+      <div className="flex items-center justify-between px-3 pb-2.5 pt-2">
         <h2 id="coverage-title" className="section-title text-base">
           Your area
         </h2>
@@ -165,7 +165,7 @@ function CoverageCard({ online, location, connected }) {
       </div>
       <MapView
         height={190}
-        rounded="rounded-none"
+        rounded="rounded-[1.4rem]"
         label="Your location and alert area"
         markers={markers}
         circle={location && online ? { lat: location.latitude, lng: location.longitude, radiusKm: 2 } : null}
@@ -173,7 +173,7 @@ function CoverageCard({ online, location, connected }) {
         dim={!online}
         emptyText={online ? 'Finding your location…' : 'Go online to share your location.'}
       />
-      <p className="px-4 py-3 text-xs font-semibold text-ink-3">
+      <p className="px-3 pb-1.5 pt-2.5 text-xs font-medium text-ink-3">
         {online ? 'Emergencies within 2 km of you will reach you here.' : 'You are not receiving alerts.'}
       </p>
     </section>
@@ -189,19 +189,15 @@ function ReadinessCard({ online, readiness, onOpen }) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`card flex w-full items-center gap-3.5 rounded-[1.5rem] p-4 text-left transition hover:-translate-y-0.5 hover:shadow-float ${
-        !ok && online ? 'ring-1 ring-warn-200' : ''
-      }`}
+      className="card flex w-full items-center gap-3.5 rounded-[1.9rem] p-4 text-left transition hover:-translate-y-0.5 hover:shadow-float"
     >
       <span
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-          ok ? 'bg-mint-50 text-mint-700' : 'bg-warn-50 text-warn-700'
-        }`}
+        className={`tile h-12 w-12 ${ok ? 'text-mint-700' : 'bg-sand-100 text-warn-700'}`}
       >
         {ok ? <BellRing size={23} aria-hidden="true" /> : <TriangleAlert size={23} aria-hidden="true" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-lg font-bold leading-tight">{ok ? 'Alerts are set up' : 'Check your alerts'}</span>
+        <span className="block font-display text-lg font-semibold leading-tight">{ok ? 'Alerts are set up' : 'Check your alerts'}</span>
         <span className="block text-sm text-ink-3">
           {ok ? 'Sound, notifications and location look good.' : `${problems} thing${problems === 1 ? '' : 's'} to fix so alerts reach you.`}
         </span>
@@ -231,11 +227,11 @@ function AccountSheet({ open, onClose, current, verifiedResponders, onSwitch }) 
           <dl className="mt-4 grid grid-cols-2 gap-2.5 text-sm">
             <div className="rounded-2xl bg-subtle p-3">
               <dt className="text-xs font-semibold text-ink-3">Qualification</dt>
-              <dd className="font-bold">{current.qualification}</dd>
+              <dd className="font-semibold">{current.qualification}</dd>
             </div>
             <div className="rounded-2xl bg-subtle p-3">
               <dt className="text-xs font-semibold text-ink-3">Institution</dt>
-              <dd className="font-bold">{current.institution}</dd>
+              <dd className="font-semibold">{current.institution}</dd>
             </div>
           </dl>
 
@@ -256,7 +252,7 @@ function AccountSheet({ open, onClose, current, verifiedResponders, onSwitch }) 
                       />
                       <Avatar name={responder.name} size={36} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{responder.name}</span>
+                        <span className="block truncate font-semibold">{responder.name}</span>
                         <span className="flex items-center gap-1.5 text-xs text-ink-3">
                           {responder.role} ·
                           <span className={`h-2 w-2 rounded-full ${responder.available ? 'bg-mint-500' : 'bg-line-strong'}`} aria-hidden="true" />
@@ -744,17 +740,17 @@ export default function ResponderDashboard() {
   const needsAttention = online && readiness.problems.length > 0;
 
   const header = current && (
-    <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-4">
+    <header className="glass sticky top-0 z-[1050] lg:bg-transparent lg:backdrop-blur-none">
+      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center gap-2 px-4 sm:px-6">
         <button
           type="button"
           onClick={() => setAccountOpen(true)}
           aria-haspopup="dialog"
-          className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left hover:bg-navy-50"
+          className="flex min-w-0 items-center gap-2.5 rounded-[1.1rem] bg-surface py-1 pl-1 pr-2.5 text-left shadow-card transition hover:shadow-float"
         >
           <Avatar name={current.name} size={38} />
           <span className="hidden min-w-0 sm:block">
-            <span className="block max-w-32 truncate font-extrabold leading-tight">{current.name}</span>
+            <span className="block max-w-32 truncate font-semibold leading-tight">{current.name}</span>
             <span className="block text-xs text-ink-3">{current.role}</span>
           </span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3" />
@@ -764,7 +760,7 @@ export default function ResponderDashboard() {
             <button
               type="button"
               onClick={() => setReadinessOpen(true)}
-              className="flex h-10 items-center gap-1.5 rounded-full bg-warn-50 px-3 text-sm font-extrabold text-warn-700 ring-1 ring-warn-200"
+              className="flex h-11 items-center gap-1.5 rounded-[1rem] bg-sand-200 px-3.5 text-sm font-semibold text-ink"
               aria-label={`${readiness.problems.length} thing${readiness.problems.length === 1 ? '' : 's'} to check so alerts reach you`}
             >
               <TriangleAlert size={16} aria-hidden="true" />
@@ -776,7 +772,7 @@ export default function ResponderDashboard() {
               type="button"
               onClick={() => setImpactOpen(true)}
               aria-haspopup="dialog"
-              className="flex h-10 items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-extrabold text-urgent-700 ring-1 ring-line hover:bg-white"
+              className="flex h-11 items-center gap-1.5 rounded-[1rem] bg-surface px-3.5 text-sm font-semibold text-ink shadow-card transition hover:shadow-float [&_svg]:text-urgent-600"
             >
               <HandHeart size={17} aria-hidden="true" />
               <span className="hidden sm:inline">Your impact</span>
@@ -784,7 +780,7 @@ export default function ResponderDashboard() {
             </button>
           )}
           {current.verified && <OnlineToggle online={online} busy={toggling} onToggle={() => (online ? goOffline() : goOnline())} />}
-          <HelpIconButton className="lg:hidden" />
+          <HelpIconButton className="icon-btn-float lg:hidden" />
         </div>
       </div>
     </header>
@@ -796,7 +792,7 @@ export default function ResponderDashboard() {
     simpleBody = (
       <div className="flex items-center justify-center gap-3 py-24" role="status">
         <Spinner size={26} className="text-navy-700" />
-        <span className="text-lg font-bold">Loading your dashboard…</span>
+        <span className="text-lg font-semibold">Loading your dashboard…</span>
       </div>
     );
   } else if (listState === 'error') {
@@ -854,14 +850,14 @@ export default function ResponderDashboard() {
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-mint-500 text-white">
                 <Check size={15} strokeWidth={3} aria-hidden="true" />
               </span>
-              <span className="font-bold">Registration submitted</span>
+              <span className="font-semibold">Registration submitted</span>
             </li>
             <li className="flex items-center gap-3" aria-current="step">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-extrabold text-white ring-4 ring-navy-100">2</span>
-              <span className="font-bold">Admin reviews your document</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white ring-4 ring-navy-100">2</span>
+              <span className="font-semibold">Admin reviews your document</span>
             </li>
             <li className="flex items-center gap-3 text-ink-3">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-line text-xs font-extrabold">3</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-line text-xs font-semibold">3</span>
               Go online and receive alerts
             </li>
           </ol>
@@ -870,9 +866,34 @@ export default function ResponderDashboard() {
     );
   }
 
+  const firstName = current?.name?.replace(/^(dr\.?\s+)/i, '').split(/\s+/)[0] ?? '';
   const body = (
-    <div className="mx-auto max-w-6xl px-4 pb-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
-    <div className="space-y-5">
+    <div className="mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8">
+    <div className="space-y-6">
+      {/* Greeting and the three numbers that matter, large and light */}
+      <section aria-label="Overview" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pt-2">
+        <h2 className="text-4xl font-medium tracking-[-0.045em] sm:text-5xl">
+          Hello,
+          <br />
+          {firstName || 'responder'}
+        </h2>
+        <dl className="flex gap-7 sm:gap-10">
+          {[
+            { value: online ? incoming.length : '–', label: 'New alerts' },
+            { value: online ? missions.filter((item) => item.status !== 'resolved').length : '–', label: 'Responding' },
+            { value: '2', unit: 'km', label: 'Your area' },
+          ].map((stat) => (
+            <div key={stat.label} className="flex flex-col-reverse">
+              <dt className="mt-1.5 text-sm text-ink-3">{stat.label}</dt>
+              <dd className="num-display text-5xl sm:text-6xl">
+                {stat.value}
+                {stat.unit && <span className="ml-1 text-xl font-normal tracking-normal text-ink-3">{stat.unit}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       {online && locationIssue && (
         <Notice tone="warn" icon={LocateOff}>
           {LOCATION_WARNINGS[locationIssue] ?? LOCATION_WARNINGS.unavailable}
@@ -885,13 +906,13 @@ export default function ResponderDashboard() {
       )}
 
       {!online ? (
-        <section aria-label="Offline" className="card flex flex-col items-center rounded-[1.75rem] px-6 py-12 text-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-navy-50 text-ink-3">
+        <section aria-label="Offline" className="card flex flex-col items-center rounded-[2rem] px-6 py-14 text-center">
+          <span className="flex h-20 w-20 items-center justify-center rounded-[1.6rem] bg-subtle text-ink-3">
             <Power size={34} aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-2xl">You're offline</h2>
           <p className="mt-1 max-w-xs text-sm text-ink-3">Go online to share your location and get emergency alerts near you.</p>
-          <button type="button" className="btn btn-mint btn-lg mt-6" onClick={goOnline} disabled={toggling}>
+          <button type="button" className="btn btn-dark btn-lg mt-7" onClick={goOnline} disabled={toggling}>
             {toggling ? <Spinner size={20} /> : <Power size={20} aria-hidden="true" />}
             Go online
           </button>
@@ -899,7 +920,7 @@ export default function ResponderDashboard() {
       ) : feedState === 'loading' && !feed ? (
         <div className="flex items-center justify-center gap-3 py-16" role="status">
           <Spinner size={22} className="text-navy-700" />
-          <span className="font-bold">Checking for nearby alerts…</span>
+          <span className="font-semibold">Checking for nearby alerts…</span>
         </div>
       ) : feedState === 'error' && !feed ? (
         <Notice
@@ -944,7 +965,7 @@ export default function ResponderDashboard() {
                 <h2 id="new-alerts-title" className="section-title">
                   New alerts
                 </h2>
-                <span className="min-w-6 rounded-full bg-urgent-600 px-1.5 text-center text-xs font-extrabold leading-6 text-white tnum">
+                <span className="min-w-6 rounded-full bg-urgent-600 px-1.5 text-center text-xs font-semibold leading-6 text-white tnum">
                   {incoming.length}
                 </span>
                 <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-ink-3 tnum" role="status">
@@ -952,7 +973,7 @@ export default function ResponderDashboard() {
                   {connected ? 'Live' : 'Reconnecting…'}
                 </span>
               </div>
-              <ul className="grid gap-4 md:grid-cols-2">
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {incoming.map((item) => (
                   <li key={item.id}>
                     <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
@@ -974,11 +995,11 @@ export default function ResponderDashboard() {
 
           {declined.length > 0 && (
             <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full px-2 py-2 text-sm font-bold text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full px-2 py-2 text-sm font-semibold text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
                 <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
                 Declined <span className="tnum">({declined.length})</span>
               </summary>
-              <ul className="mt-2 grid gap-4 md:grid-cols-2">
+              <ul className="mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {declined.map((item) => (
                   <li key={item.id}>
                     <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
@@ -991,7 +1012,12 @@ export default function ResponderDashboard() {
       )}
     </div>
 
-    <aside aria-label="Your shift" className="mt-6 space-y-4 lg:sticky lg:top-20 lg:mt-0">
+    <aside aria-labelledby="shift-title" className="panel mt-8 space-y-3 p-3 lg:sticky lg:top-6 lg:mt-0">
+      <h2 id="shift-title" className="px-3 pb-1 pt-3 text-3xl font-medium tracking-[-0.04em]">
+        Your
+        <br />
+        shift
+      </h2>
       <CoverageCard online={online} location={myLocation} connected={connected} />
       <ReadinessCard online={online} readiness={readiness} onOpen={() => setReadinessOpen(true)} />
       <ImpactTeaser record={impact} onOpen={() => setImpactOpen(true)} />

@@ -20,7 +20,7 @@ function NotFound() {
   return (
     <AppShell pageTitle="Page not found · AVINYA">
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <p className="text-5xl font-extrabold text-navy-200 tnum">404</p>
+        <p className="text-5xl font-semibold text-navy-200 tnum">404</p>
         <h1 className="mt-3 text-2xl">This page doesn't exist</h1>
         <p className="mt-2 text-ink-3">If this is an emergency, call 108 or ask for help nearby.</p>
         <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">

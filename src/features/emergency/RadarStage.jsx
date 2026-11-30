@@ -50,7 +50,7 @@ export default function RadarStage({
       <div
         className={`absolute inset-[2%] rounded-full transition-opacity duration-700 ${
           phase === 'resolved' ? 'opacity-0' : 'opacity-100'
-        } bg-[radial-gradient(circle,rgb(62_214_155/0.22)_0%,rgb(62_214_155/0.06)_55%,transparent_72%)]`}
+        } bg-[radial-gradient(circle,rgb(92_198_144/0.22)_0%,rgb(92_198_144/0.06)_55%,transparent_72%)]`}
       />
 
       {/* the 2 km boundary: dashed while it is still ahead of us, solid once the search has reached it */}
@@ -72,7 +72,7 @@ export default function RadarStage({
           }`}
         >
           {searching && (
-            <div className="absolute inset-0 animate-radar-sweep rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_240deg,rgb(31_191_131/0.4)_360deg)]" />
+            <div className="absolute inset-0 animate-radar-sweep rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_240deg,rgb(47_165_106/0.4)_360deg)]" />
           )}
         </div>
         {searching && (
@@ -91,7 +91,7 @@ export default function RadarStage({
             cy="50"
             r="23"
             fill="none"
-            stroke="#161e45"
+            stroke="#1c1c1f"
             strokeWidth="1.8"
             strokeLinecap="round"
             strokeDasharray={arcLength}
@@ -102,10 +102,10 @@ export default function RadarStage({
       )}
 
       {/* ring labels */}
-      <span className="absolute left-1/2 top-[27%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-1.5 text-[11px] font-extrabold text-navy-800 tnum shadow-sm">
+      <span className="absolute left-1/2 top-[27%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-navy-800 tnum shadow-sm">
         1 km
       </span>
-      <span className="absolute left-1/2 top-[4%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-1.5 text-[11px] font-extrabold text-navy-800 tnum shadow-sm">
+      <span className="absolute left-1/2 top-[4%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-navy-800 tnum shadow-sm">
         2 km
       </span>
 
@@ -129,7 +129,7 @@ export default function RadarStage({
             y1="50"
             x2={primaryAt.left}
             y2={primaryAt.top}
-            stroke="#161e45"
+            stroke="#1c1c1f"
             strokeWidth="1.3"
             strokeLinecap="round"
             strokeDasharray="0.1 3"
@@ -153,7 +153,7 @@ export default function RadarStage({
       {/* the primary responder */}
       {primaryAt && (
         <span
-          className="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 animate-fade-in items-center justify-center rounded-full border-[3px] border-white bg-navy-800 text-sm font-extrabold text-white shadow-float transition-all duration-1000"
+          className="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 animate-fade-in items-center justify-center rounded-full border-[3px] border-white bg-navy-800 text-sm font-semibold text-white shadow-float transition-all duration-1000"
           style={{ left: `${primaryAt.left}%`, top: `${primaryAt.top}%` }}
         >
           {initialsOf(primary?.name)}

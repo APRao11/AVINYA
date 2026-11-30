@@ -177,9 +177,9 @@ export default function StepReview({ headingRef, emergencyType, photo, note, onN
           </span>
           <span className="flex-1">
             <span className="kicker block">Emergency</span>
-            <span className="block font-extrabold">{emergencyTypeLabel(emergencyType)}</span>
+            <span className="block font-semibold">{emergencyTypeLabel(emergencyType)}</span>
           </span>
-          <span className="flex items-center gap-0.5 text-sm font-bold text-ink-3">
+          <span className="flex items-center gap-0.5 text-sm font-semibold text-ink-3">
             Change
             <ChevronRight size={18} aria-hidden="true" />
           </span>
@@ -192,9 +192,9 @@ export default function StepReview({ headingRef, emergencyType, photo, note, onN
           )}
           <span className="flex-1">
             <span className="kicker block">Scene photo</span>
-            <span className="block font-extrabold">{photo ? 'Ready to send' : 'A photo is required'}</span>
+            <span className="block font-semibold">{photo ? 'Ready to send' : 'A photo is required'}</span>
           </span>
-          <span className="flex items-center gap-0.5 text-sm font-bold text-ink-3">
+          <span className="flex items-center gap-0.5 text-sm font-semibold text-ink-3">
             {photo ? 'Retake' : 'Add'}
             <ChevronRight size={18} aria-hidden="true" />
           </span>

@@ -6,13 +6,13 @@ const ROLE_STYLES = {
     label: 'Primary responder',
     short: 'Primary',
     icon: Star,
-    className: 'bg-linear-to-r from-mint-500 to-mint-400 text-white shadow-[0_6px_16px_-8px_rgb(10_122_82/0.8)]',
+    className: 'bg-navy-800 text-white [&_svg]:text-sand-200',
   },
   secondary: {
     label: 'Backup responder',
     short: 'Backup',
     icon: ShieldHalf,
-    className: 'bg-linear-to-r from-info-500 to-[#5b8ff0] text-white shadow-[0_6px_16px_-8px_rgb(31_87_195/0.8)]',
+    className: 'bg-sky-200 text-ink',
   },
 };
 
@@ -23,7 +23,7 @@ export function RoleBadge({ role, size = 'md', short = false, className = '' }) 
   const Icon = style.icon;
   const sizing = size === 'lg' ? 'px-3.5 py-1.5 text-sm gap-1.5' : size === 'sm' ? 'px-2 py-0.5 text-[0.7rem] gap-1' : 'px-2.5 py-1 text-xs gap-1.5';
   return (
-    <span className={`inline-flex items-center rounded-full font-extrabold uppercase tracking-wide ${sizing} ${style.className} ${className}`}>
+    <span className={`inline-flex items-center rounded-full font-semibold tracking-[-0.005em] ${sizing} ${style.className} ${className}`}>
       <Icon size={size === 'lg' ? 15 : 12} strokeWidth={2.6} fill={role === 'primary' ? 'currentColor' : 'none'} aria-hidden="true" />
       {short ? style.short : style.label}
     </span>
@@ -55,24 +55,24 @@ export function AmbulanceBanner({ item, myId, onReport, busy = false, className 
     <div
       role="status"
       className={`flex items-center gap-3 rounded-2xl p-3.5 ${
-        arrived ? 'bg-mint-500 text-white' : 'bg-warn-50 text-warn-700 ring-1 ring-warn-200'
+        arrived ? 'bg-mint-500 text-white' : 'bg-sand-100 text-ink'
       } ${className}`}
     >
       <span
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
-          arrived ? 'bg-white text-mint-700' : 'bg-white text-warn-700'
+          arrived ? 'bg-white text-mint-700' : 'bg-white text-urgent-600'
         }`}
       >
         {arrived ? <Check size={24} strokeWidth={3} aria-hidden="true" /> : <Ambulance size={24} aria-hidden="true" />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-display text-lg font-bold leading-tight">{arrived ? 'Ambulance has arrived' : 'Ambulance not here yet'}</p>
+        <p className="font-display text-lg font-semibold leading-tight">{arrived ? 'Ambulance has arrived' : 'Ambulance not here yet'}</p>
         <p className={`text-sm font-medium ${arrived ? 'text-white/90' : 'text-ink-2'}`}>
           {arrived ? ambulanceReporter(item, myId) : 'Tap "It\'s here" when it reaches the scene.'}
         </p>
       </div>
       {!arrived && onReport && (
-        <button type="button" onClick={() => onReport(item)} disabled={busy} className="btn btn-sm shrink-0 bg-warn-700 text-white hover:bg-[#6b4400]">
+        <button type="button" onClick={() => onReport(item)} disabled={busy} className="btn btn-sm btn-dark shrink-0">
           {busy ? <Spinner size={16} /> : <Ambulance size={16} aria-hidden="true" />}
           It's here
         </button>

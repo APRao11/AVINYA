@@ -16,19 +16,19 @@ const STEP_LABELS = ['Call 108', 'Type', 'Photo', 'Send'];
 
 function FlowHeader({ step, onBack, onClose }) {
   return (
-    <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-xl items-center gap-2 px-2 sm:px-4">
+    <header className="glass sticky top-0 z-[1050]">
+      <div className="mx-auto flex h-[4.5rem] max-w-xl items-center gap-2 px-2 sm:px-4">
         {step > 1 ? (
-          <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
+          <button type="button" className="icon-btn icon-btn-float" onClick={onBack} aria-label="Back">
             <ArrowLeft size={22} aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cancel and go home">
+          <button type="button" className="icon-btn icon-btn-float" onClick={onClose} aria-label="Cancel and go home">
             <X size={22} aria-hidden="true" />
           </button>
         )}
         <nav aria-label="Alert progress" className="min-w-0 flex-1">
-          <p className="truncate text-xs font-bold text-ink-3">
+          <p className="truncate text-xs font-semibold text-ink-3">
             Step <span className="tnum">{step}</span> of 4 · <span className="text-ink">{STEP_LABELS[step - 1]}</span>
           </p>
           <ol className="mt-1.5 grid grid-cols-4 gap-1">
@@ -51,7 +51,7 @@ function FlowHeader({ step, onBack, onClose }) {
             })}
           </ol>
         </nav>
-        <HelpIconButton />
+        <HelpIconButton className="icon-btn-float" />
         <Call108Pill />
       </div>
     </header>
@@ -146,7 +146,7 @@ export default function EmergencyFlow() {
     content = (
       <div className="flex flex-col items-center gap-3 py-24 text-center" role="status">
         <Spinner size={32} className="text-navy-700" />
-        <p className="text-lg font-bold">Opening your alert…</p>
+        <p className="text-lg font-semibold">Opening your alert…</p>
       </div>
     );
   } else if (phase === 'restore-error') {
@@ -209,9 +209,9 @@ export default function EmergencyFlow() {
       {phase === 'steps' ? (
         <FlowHeader step={step} onBack={() => setStep(step - 1)} onClose={exitToHome} />
       ) : (
-        <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-xl items-center justify-end gap-2 px-2 sm:px-4">
-            <HelpIconButton />
+        <header className="glass sticky top-0 z-[1050]">
+          <div className="mx-auto flex h-[4.5rem] max-w-xl items-center justify-end gap-2 px-2 sm:px-4">
+            <HelpIconButton className="icon-btn-float" />
             <Call108Pill />
           </div>
         </header>

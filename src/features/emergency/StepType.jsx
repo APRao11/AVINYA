@@ -12,19 +12,19 @@ export default function StepType({ headingRef, selected, onSelect }) {
         type="button"
         onClick={() => onSelect(value)}
         aria-pressed={isSelected}
-        className={`relative flex h-full w-full rounded-[1.25rem] bg-surface p-4 text-left shadow-card ring-2 transition active:scale-[0.98] ${
-          isSelected ? 'ring-navy-800' : 'ring-transparent hover:ring-line-strong'
+        className={`relative flex h-full w-full rounded-[1.75rem] bg-surface p-4 text-left shadow-card ring-2 transition active:scale-[0.98] ${
+          isSelected ? 'ring-ink' : 'ring-transparent hover:shadow-float'
         } ${wide ? 'flex-row items-center gap-4' : 'min-h-40 flex-col'}`}
       >
-        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${tint}`}>
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.1rem] ${tint}`}>
           <Icon size={28} aria-hidden="true" />
         </span>
         <span className={wide ? 'flex-1' : 'mt-4 block'}>
-          <span className="block text-base font-extrabold leading-tight">{label}</span>
+          <span className="block text-base font-semibold leading-tight">{label}</span>
           <span className="mt-1 block text-xs font-medium text-ink-3">{hint}</span>
         </span>
         {isSelected && (
-          <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-navy-800 text-white" aria-hidden="true">
+          <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-sand-200 text-ink" aria-hidden="true">
             <Check size={15} strokeWidth={3} />
           </span>
         )}

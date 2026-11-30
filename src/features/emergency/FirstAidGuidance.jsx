@@ -84,7 +84,7 @@ function Item({ text, labelClass = 'text-ink' }) {
   if (split > 0 && split < 40) {
     return (
       <>
-        <strong className={`block font-display text-lg font-bold leading-tight ${labelClass}`}>{text.slice(0, split)}</strong>
+        <strong className={`block font-display text-lg font-semibold leading-tight ${labelClass}`}>{text.slice(0, split)}</strong>
         <span>{text.slice(split + 2)}</span>
       </>
     );
@@ -99,11 +99,11 @@ function Steps({ steps }) {
         const Icon = iconFor(step);
         return (
           <li key={step} className="flex items-start gap-3.5">
-            <span className="relative mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint-100 text-mint-800">
+            <span className="relative mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-subtle text-urgent-600">
               <Icon size={24} strokeWidth={2.4} aria-hidden="true" />
               <span
                 aria-hidden="true"
-                className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-800 text-[11px] font-extrabold text-white ring-2 ring-white tnum"
+                className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-800 text-[11px] font-semibold text-white ring-2 ring-white tnum"
               >
                 {index + 1}
               </span>
@@ -122,8 +122,8 @@ function Steps({ steps }) {
 function DoNots({ items }) {
   if (!items?.length) return null;
   return (
-    <div className="mt-5 rounded-2xl bg-warn-50 p-4">
-      <p className="mb-2.5 text-xs font-extrabold uppercase tracking-widest text-warn-700">Please don't</p>
+    <div className="mt-6 rounded-[1.4rem] bg-sand-50 p-4">
+      <p className="mb-2.5 text-sm font-semibold text-warn-700">Please don't</p>
       <ul className="space-y-2">
         {items.map((item) => (
           <li key={item} className="flex gap-2.5 text-sm font-medium text-ink-2">
@@ -154,7 +154,7 @@ export default function FirstAidGuidance({ emergencyId, emergencyType, descripti
   } else if (isOther && (ai.status === 'loading' || ai.status === 'idle')) {
     body = (
       <div role="status" aria-busy="true">
-        <p className="mb-4 flex items-center gap-2 text-sm font-bold text-ink-2">
+        <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink-2">
           <Sparkles size={17} aria-hidden="true" className="text-mint-700" />
           Getting guidance for what you described…
         </p>
@@ -191,7 +191,7 @@ export default function FirstAidGuidance({ emergencyId, emergencyType, descripti
         {isOther && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle px-3.5 py-2.5 text-sm font-semibold text-ink-2">
             <span>Showing general steps for this situation.</span>
-            <button type="button" className="inline-flex items-center gap-1.5 font-extrabold text-mint-700 underline-offset-2 hover:underline" onClick={ai.retry}>
+            <button type="button" className="inline-flex items-center gap-1.5 font-semibold text-mint-700 underline-offset-2 hover:underline" onClick={ai.retry}>
               <RefreshCw size={15} aria-hidden="true" />
               Try personalised
             </button>
@@ -206,16 +206,15 @@ export default function FirstAidGuidance({ emergencyId, emergencyType, descripti
   return (
     <section
       aria-labelledby="first-aid-title"
-      className="card relative overflow-hidden rounded-[2rem] p-5 sm:p-6"
+      className="card relative overflow-hidden rounded-[2rem] p-5 sm:p-7"
     >
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-linear-to-b from-mint-50 to-transparent" />
-      <div className="relative mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mint-500 text-white shadow-card">
+            <div className="relative mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-urgent-50 text-urgent-600">
           <HeartPulse size={23} strokeWidth={2.4} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-mint-700">What to do now</p>
-          <h2 id="first-aid-title" className="truncate text-xl text-ink">
+          <p className="text-sm font-medium text-ink-3">What to do now</p>
+          <h2 id="first-aid-title" className="truncate text-2xl font-medium tracking-[-0.035em] text-ink">
             {title}
           </h2>
         </div>

@@ -98,7 +98,7 @@ function FormCard({ number, title, children }) {
   return (
     <section className="card p-5 sm:p-6" aria-label={title}>
       <h2 className="mb-4 flex items-center gap-2.5 text-lg">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-extrabold text-white tnum" aria-hidden="true">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy-800 text-xs font-semibold text-white tnum" aria-hidden="true">
           {number}
         </span>
         {title}
@@ -191,7 +191,7 @@ export default function RegisterPage() {
             <div className="mt-5 flex items-center gap-3 rounded-2xl bg-subtle p-3.5 text-left">
               <span className="flex-1">
                 <span className="block text-xs font-semibold text-ink-3">Registered as</span>
-                <span className="block font-extrabold">{registered.responder.name}</span>
+                <span className="block font-semibold">{registered.responder.name}</span>
               </span>
               <span className="chip chip-warn">Pending verification</span>
             </div>
@@ -216,20 +216,46 @@ export default function RegisterPage() {
 
   return (
     <AppShell pageTitle="Join as a responder · AVINYA" topBar={<TopBar title="Join as a responder" back="/responder" />}>
-      <div className="mx-auto max-w-2xl px-4">
-        <div className="relative overflow-hidden rounded-[1.5rem] bg-navy-800 p-5 text-white">
-          <p className="text-lg font-extrabold">Help people near you before the ambulance arrives.</p>
-          <ol className="mt-4 grid grid-cols-3 gap-2 text-xs font-semibold text-navy-100">
-            {['Submit details', 'Admin verifies', 'Go online'].map((label, index) => (
-              <li key={label} className="flex flex-col gap-1.5">
-                <span className={`h-1.5 rounded-full ${index === 0 ? 'bg-mint-400' : 'bg-white/20'}`} aria-hidden="true" />
-                {label}
-              </li>
-            ))}
-          </ol>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+        {/* Intro: big light heading and one dark glass card with the three steps */}
+        <div className="mb-6 lg:sticky lg:top-24 lg:mb-0">
+          <h2 className="pt-2 text-4xl font-medium tracking-[-0.045em] lg:text-5xl">
+            Help people
+            <br />
+            near you
+          </h2>
+          <div className="glass-dark relative mt-6 overflow-hidden rounded-[1.75rem] p-5">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-16 h-48 w-48 rounded-full bg-urgent-500/25 blur-3xl" />
+            <div className="relative flex items-start justify-between">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-urgent-600">
+                <Stethoscope size={22} aria-hidden="true" />
+              </span>
+              <p className="text-right">
+                <span className="block text-xs text-white/60">Step</span>
+                <span className="num-display text-5xl">
+                  1<span className="text-xl text-white/50">/3</span>
+                </span>
+              </p>
+            </div>
+            <p className="relative mt-4 text-lg font-medium">Before the ambulance arrives.</p>
+            <ol className="relative mt-4 space-y-2.5 text-sm">
+              {['Submit your details', 'An admin verifies you', 'Go online and get alerts'].map((label, index) => (
+                <li key={label} className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tnum ${
+                      index === 0 ? 'bg-sand-200 text-ink' : 'bg-white/12 text-white/70'
+                    }`}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className={index === 0 ? 'text-white' : 'text-white/65'}>{label}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
 
-        <form onSubmit={submit} noValidate className="mt-4 space-y-4" aria-label="Responder registration">
+        <form onSubmit={submit} noValidate className="space-y-4" aria-label="Responder registration">
           {serverError && (
             <div ref={errorBoxRef}>
               <Notice tone="error" title="We couldn't submit your registration">
@@ -254,7 +280,7 @@ export default function RegisterPage() {
                   return (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3.5 text-center text-sm font-bold transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
+                      className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3.5 text-center text-sm font-semibold transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-info-500 ${
                         checked ? 'border-navy-800 bg-navy-50' : errors.role ? 'border-urgent-600 bg-urgent-50' : 'border-line bg-subtle hover:border-line-strong'
                       }`}
                     >
@@ -360,7 +386,7 @@ export default function RegisterPage() {
                   {file ? <Check size={22} strokeWidth={3} aria-hidden="true" /> : <FileUp size={22} aria-hidden="true" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span id={fid('document-label')} className="block truncate font-extrabold">
+                  <span id={fid('document-label')} className="block truncate font-semibold">
                     {file ? file.name : 'Upload verification document'}
                   </span>
                   <span className="block text-sm text-ink-3 tnum">{file ? formatBytes(file.size) : 'Tap to choose a file'}</span>
@@ -394,7 +420,7 @@ export default function RegisterPage() {
           </button>
           <p className="pb-2 text-center text-sm text-ink-3">
             Already registered?{' '}
-            <Link to="/responder" className="font-bold text-navy-700 underline underline-offset-2">
+            <Link to="/responder" className="font-semibold text-navy-700 underline underline-offset-2">
               Open your dashboard
             </Link>
           </p>

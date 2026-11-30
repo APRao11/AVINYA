@@ -38,15 +38,15 @@ function DetailRow({ label, children }) {
   return (
     <div className="flex justify-between gap-4 py-3">
       <dt className="text-ink-3">{label}</dt>
-      <dd className="text-right font-bold">{children}</dd>
+      <dd className="text-right font-semibold">{children}</dd>
     </div>
   );
 }
 
 const ROUND_TONES = {
-  dark: 'bg-navy-800 text-white shadow-float hover:bg-navy-900',
-  light: 'bg-surface text-navy-800 shadow-card ring-1 ring-line-strong hover:bg-subtle',
-  mint: 'bg-mint-400 text-navy-900 shadow-card hover:bg-mint-500',
+  dark: 'bg-navy-800 text-white shadow-float hover:bg-black',
+  light: 'bg-surface text-urgent-600 shadow-card hover:shadow-float',
+  mint: 'bg-sand-200 text-ink shadow-card hover:bg-sand-300',
   done: 'bg-mint-100 text-mint-800',
 };
 
@@ -54,11 +54,11 @@ function RoundAction({ label, icon: Icon, tone = 'light', onClick, disabled = fa
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="group flex w-20 flex-col items-center gap-1.5 disabled:cursor-default">
       <span
-        className={`flex h-14 w-14 items-center justify-center rounded-full transition group-active:scale-95 ${ROUND_TONES[tone]}`}
+        className={`flex h-16 w-16 items-center justify-center rounded-[1.35rem] transition group-active:scale-95 ${ROUND_TONES[tone]}`}
       >
         <Icon size={24} aria-hidden="true" />
       </span>
-      <span className="text-center text-xs font-extrabold leading-tight text-ink-2">{label}</span>
+      <span className="text-center text-xs font-semibold leading-tight text-ink-2">{label}</span>
     </button>
   );
 }
@@ -264,18 +264,18 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
     <div className="min-h-dvh">
       <LiveAnnouncer message={announcement} />
 
-      <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
+      <header className="glass sticky top-0 z-[1050]">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-2 sm:px-4">
-          <button type="button" className="icon-btn" onClick={requestExit} aria-label="Return home">
+          <button type="button" className="icon-btn icon-btn-float" onClick={requestExit} aria-label="Return home">
             <Home size={22} aria-hidden="true" />
           </button>
-          <span className="chip chip-neutral">
+          <span className="chip chip-float">
             <span className={`h-2 w-2 rounded-full ${live ? 'bg-mint-500' : 'bg-warn-700'}`} aria-hidden="true" />
             <span className="tnum">Alert #{id}</span>
             <span className="font-semibold text-ink-3">{live ? 'Live' : 'Reconnecting…'}</span>
           </span>
           <span className="ml-auto flex items-center gap-1">
-            <HelpIconButton />
+            <HelpIconButton className="icon-btn-float" />
             <Call108Pill />
           </span>
         </div>
@@ -324,7 +324,7 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
                   <span className="chip chip-neutral px-3 py-1 text-sm">
                     {secondsLeft > 0 ? (
                       <>
-                        Searching wider in <span className="tnum font-extrabold">{secondsLeft}s</span>
+                        Searching wider in <span className="tnum font-semibold">{secondsLeft}s</span>
                       </>
                     ) : (
                       'Searching wider…'
@@ -396,10 +396,10 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
                   <>
                     <Avatar name={primaryName ?? 'Responder'} size={44} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-extrabold leading-tight">{primaryName ?? 'Responder'}</p>
+                      <p className="truncate font-semibold leading-tight">{primaryName ?? 'Responder'}</p>
                       <p className="truncate text-xs font-semibold text-ink-3">{primaryRole ?? 'On the way'}</p>
                     </div>
-                    <p className="text-right text-lg font-extrabold leading-none tnum">
+                    <p className="text-right text-lg font-semibold leading-none tnum">
                       {eta ? `~${eta} min` : '—'}
                     </p>
                   </>
@@ -409,7 +409,7 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
                       <BadgeCheck size={22} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-extrabold leading-tight">{isResolved ? 'Situation handled' : 'Your location'}</p>
+                      <p className="truncate font-semibold leading-tight">{isResolved ? 'Situation handled' : 'Your location'}</p>
                       <p className="truncate text-xs font-semibold text-ink-3">
                         {isResolved ? 'This alert is closed' : `Searching within ${areaKm} km`}
                       </p>

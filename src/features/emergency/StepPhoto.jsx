@@ -211,7 +211,7 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
         {(camera === 'requesting' || camera === 'idle') && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white" role="status">
             <Spinner size={34} />
-            <p className="text-lg font-bold">Opening the camera…</p>
+            <p className="text-lg font-semibold">Opening the camera…</p>
             <p className="text-sm text-navy-200">If your phone asks, tap Allow.</p>
           </div>
         )}
@@ -236,7 +236,7 @@ export default function StepPhoto({ headingRef, photo, onPhotoChange, onContinue
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-warn-50 text-warn-700">
                 <ProblemIcon size={28} aria-hidden="true" />
               </span>
-              <p className="mt-4 text-xl font-extrabold">{problem.title}</p>
+              <p className="mt-4 text-xl font-semibold">{problem.title}</p>
               <div className="mt-2 text-sm text-ink-2">{problem.body}</div>
             </div>
             <div className="mt-6 flex w-full max-w-xs flex-col gap-2.5">

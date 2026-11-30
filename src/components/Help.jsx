@@ -50,7 +50,7 @@ function HelpSheet({ open, onClose }) {
 
         <div className="mt-4 flex items-center gap-4 rounded-2xl bg-urgent-50 p-4">
           <div className="flex-1">
-            <p className="font-extrabold text-urgent-700">Immediate emergency? Call 108 first.</p>
+            <p className="font-semibold text-urgent-700">Immediate emergency? Call 108 first.</p>
             <p className="mt-0.5 text-sm text-ink-2">AVINYA supports emergency services. It never replaces them.</p>
           </div>
           <a href="tel:108" className="btn btn-urgent shrink-0">
@@ -81,7 +81,7 @@ function HelpSheet({ open, onClose }) {
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <section className="rounded-2xl bg-subtle p-4" aria-labelledby="help-responder">
             <Stethoscope size={22} aria-hidden="true" className="text-mint-700" />
-            <h3 id="help-responder" className="mt-2 font-extrabold">
+            <h3 id="help-responder" className="mt-2 font-semibold">
               Becoming a responder
             </h3>
             <p className="mt-1 text-sm text-ink-2">
@@ -91,7 +91,7 @@ function HelpSheet({ open, onClose }) {
           </section>
           <section className="rounded-2xl bg-subtle p-4" aria-labelledby="help-admin">
             <ShieldCheck size={22} aria-hidden="true" className="text-mint-700" />
-            <h3 id="help-admin" className="mt-2 font-extrabold">
+            <h3 id="help-admin" className="mt-2 font-semibold">
               Admin review
             </h3>
             <p className="mt-1 text-sm text-ink-2">

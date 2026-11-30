@@ -27,7 +27,7 @@ function Team({ item, myId }) {
         <li key={responder.id} className="flex items-center gap-2.5">
           <Avatar name={responder.name} size={32} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold leading-tight">{responder.name}</span>
+            <span className="block truncate text-sm font-semibold leading-tight">{responder.name}</span>
             <span className="block truncate text-xs text-ink-3">
               {responder.role}
               {responder.eta_minutes ? ` · ~${responder.eta_minutes} min away` : ''}
@@ -51,36 +51,40 @@ export default function MissionCard({ item, myId, myName, now, busyAction, onMap
   const busy = Boolean(busyAction);
 
   return (
-    <article aria-labelledby={`mission-${item.id}-title`} className="card overflow-hidden rounded-[1.75rem]">
-      {/* Role strip */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 ${
-          resolved ? 'bg-subtle' : role === 'primary' ? 'bg-mint-50' : 'bg-info-50'
-        }`}
-      >
-        {resolved ? <span className="chip chip-neutral">Handled</span> : <RoleBadge role={role} size="lg" />}
-        <span className="text-xs font-semibold text-ink-3 tnum">
-          #{item.id} · {formatRelative(item.created_at, now)}
-        </span>
+    <article aria-labelledby={`mission-${item.id}-title`} className="card overflow-hidden rounded-[2rem] p-2.5">
+      {/* Hero: dark frosted glass, the one dark element on the page */}
+      <div className="glass-dark relative overflow-hidden rounded-[1.6rem] p-5">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-urgent-500/25 blur-3xl" />
+        <div className="relative flex items-start justify-between gap-3">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-urgent-600">
+            <TypeIcon size={22} aria-hidden="true" />
+          </span>
+          <div className="text-right">
+            <p className="text-xs font-medium text-white/60">{resolved ? 'Status' : 'Minutes away'}</p>
+            <p className="num-display text-5xl text-white">{resolved ? '✓' : item.eta_minutes}</p>
+          </div>
+        </div>
+        <h3 id={`mission-${item.id}-title`} className="relative mt-4 text-2xl text-white">
+          {emergencyTypeLabel(item.emergency_type)}
+        </h3>
+        <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2">
+          {resolved ? <span className="chip bg-white/15 text-white">Handled</span> : <RoleBadge role={role} size="lg" className={role === 'primary' ? 'bg-sand-200! text-ink! [&_svg]:text-ink!' : ''} />}
+          <span className="text-xs font-medium text-white/60 tnum">
+            {Number(item.distance_km).toFixed(1)} km · #{item.id} · {formatRelative(item.created_at, now)}
+          </span>
+        </div>
       </div>
 
-      <div className="p-5">
-        <div className="flex gap-4">
-          <ScenePhoto item={item} className="h-24 w-24 shrink-0 rounded-2xl sm:h-28 sm:w-28" />
-          <div className="min-w-0 flex-1">
-            <h3 id={`mission-${item.id}-title`} className="flex items-center gap-2 text-xl sm:text-2xl">
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${emergencyTypeTint(item.emergency_type)}`}>
-                <TypeIcon size={18} aria-hidden="true" />
-              </span>
-              <span className="truncate">{emergencyTypeLabel(item.emergency_type)}</span>
-            </h3>
-            <DistanceEta item={item} className="mt-1.5 text-lg" />
-            {!resolved && (
-              <p className="mt-1 text-sm text-ink-3">
-                {role === 'primary' ? 'You are closest. Head to the scene.' : 'Someone closer is leading. Stay ready to help.'}
-              </p>
-            )}
-          </div>
+      <div className="px-3 pb-3 pt-4">
+        <div className="flex items-center gap-3.5">
+          <ScenePhoto item={item} className="h-16 w-16 shrink-0 rounded-[1.1rem]" />
+          <p className="text-sm text-ink-2">
+            {resolved
+              ? 'Thank you for responding.'
+              : role === 'primary'
+                ? 'You are closest. Head to the scene.'
+                : 'Someone closer is leading. Stay ready to help.'}
+          </p>
         </div>
 
         {item.description && (
@@ -91,7 +95,7 @@ export default function MissionCard({ item, myId, myName, now, busyAction, onMap
         )}
 
         {resolved ? (
-          <p className="mt-4 flex items-center gap-2 rounded-2xl bg-mint-50 p-3.5 text-sm font-bold" role="status">
+          <p className="mt-4 flex items-center gap-2 rounded-2xl bg-mint-50 p-3.5 text-sm font-semibold" role="status">
             <ShieldCheck size={18} aria-hidden="true" className="shrink-0 text-mint-700" />
             {handledText(item, myName)} It will leave this page shortly.
           </p>
@@ -105,7 +109,7 @@ export default function MissionCard({ item, myId, myName, now, busyAction, onMap
               className="mt-4"
             />
 
-            <section aria-label="Other responders" className="mt-4 rounded-2xl border border-line p-3.5">
+            <section aria-label="Other responders" className="mt-4 rounded-[1.4rem] bg-subtle p-3.5">
               <p className="kicker mb-2">Responding with you</p>
               <Team item={item} myId={myId} />
             </section>

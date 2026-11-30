@@ -82,7 +82,7 @@ function ApplicantCard({ responder, onDecide }) {
             <FileText size={20} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold text-ink">{responder.document_filename || 'Verification document'}</span>
+            <span className="block truncate text-sm font-semibold text-ink">{responder.document_filename || 'Verification document'}</span>
             <span className="block text-xs font-semibold text-info-700">Download to review</span>
           </span>
           <span className="sr-only">(download verification document for {responder.name})</span>
@@ -196,7 +196,7 @@ export default function AdminPage() {
         {state === 'loading' ? (
           <div className="flex items-center justify-center gap-3 py-16" role="status">
             <Spinner size={24} className="text-navy-700" />
-            <span className="font-bold">Loading registrations…</span>
+            <span className="font-semibold">Loading registrations…</span>
           </div>
         ) : state === 'error' ? (
           <Notice

@@ -166,7 +166,7 @@ export default function ReadinessSheet({ open, onClose, readiness }) {
                   <Icon size={18} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold leading-snug">
+                  <p className="font-semibold leading-snug">
                     {item.title}
                     <span className="sr-only">{item.ok === true ? ' (ok)' : item.ok === false ? ' (needs attention)' : ''}</span>
                   </p>

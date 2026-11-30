@@ -8,8 +8,8 @@ const escapeHtml = (value = '') =>
   String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 const PIN = `
-<svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true" style="position:relative;filter:drop-shadow(0 6px 8px rgb(18 23 41 / .3))">
-  <path d="M22 52s18-16.6 18-30.4A18 18 0 0 0 4 21.6C4 35.4 22 52 22 52z" fill="#d3222b" stroke="#fff" stroke-width="3"/>
+<svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true" style="position:relative;filter:drop-shadow(0 6px 8px rgb(0 0 0 / .3))">
+  <path d="M22 52s18-16.6 18-30.4A18 18 0 0 0 4 21.6C4 35.4 22 52 22 52z" fill="#e03b41" stroke="#fff" stroke-width="3"/>
   <circle cx="22" cy="21.5" r="7.5" fill="#fff"/>
 </svg>`;
 
@@ -34,11 +34,11 @@ function iconFor(kind, label) {
     icon = L.divIcon({
       className: 'map-marker',
       html: `<div style="position:relative;width:46px;height:46px">
-        <div style="width:46px;height:46px;border-radius:999px;background:#161e45;border:3px solid #fff;box-shadow:0 8px 16px -6px rgb(18 23 41 / .55);display:flex;align-items:center;justify-content:center;color:#fff;font:800 14px/1 'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:.02em">${
+        <div style="width:46px;height:46px;border-radius:999px;background:#1c1c1f;border:3px solid #fff;box-shadow:0 8px 16px -6px rgb(0 0 0 / .55);display:flex;align-items:center;justify-content:center;color:#fff;font:800 14px/1 'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:.02em">${
           text ||
           '<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4"/><path d="M4 21c.9-4.5 4.2-7 8-7s7.1 2.5 8 7z"/></svg>'
         }</div>
-        <span style="position:absolute;right:-1px;bottom:1px;width:14px;height:14px;border-radius:999px;background:#3ed69b;border:3px solid #fff"></span>
+        <span style="position:absolute;right:-1px;bottom:1px;width:14px;height:14px;border-radius:999px;background:#5cc690;border:3px solid #fff"></span>
       </div>`,
       iconSize: [46, 46],
       iconAnchor: [23, 23],
@@ -49,7 +49,7 @@ function iconFor(kind, label) {
       className: 'map-marker',
       html: `<div style="position:relative;width:34px;height:34px">
         <span class="halo"></span>
-        <span style="position:absolute;left:8px;top:8px;width:18px;height:18px;border-radius:999px;background:#2f6fe4;border:3px solid #fff;box-shadow:0 2px 6px rgb(18 23 41 / .35)"></span>
+        <span style="position:absolute;left:8px;top:8px;width:18px;height:18px;border-radius:999px;background:#4c7fe0;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0 / .35)"></span>
       </div>`,
       iconSize: [34, 34],
       iconAnchor: [17, 17],
@@ -159,7 +159,7 @@ export default function MapView({
 
   if (!valid.length) {
     return (
-      <div className={`relative flex flex-col items-center justify-center gap-2 overflow-hidden bg-[#e9ecef] px-4 text-center text-ink-3 ${rounded} ${className}`} style={{ height }}>
+      <div className={`relative flex flex-col items-center justify-center gap-2 overflow-hidden bg-[#eeeef0] px-4 text-center text-ink-3 ${rounded} ${className}`} style={{ height }}>
         <MapPinOff size={28} aria-hidden="true" />
         <p className="max-w-60 text-sm font-semibold">{emptyText ?? 'The map appears once a location is available.'}</p>
         {children}
@@ -187,18 +187,18 @@ export default function MapView({
             <Circle
               center={[validCircle.lat, validCircle.lng]}
               radius={validCircle.radiusKm * 1000}
-              pathOptions={{ color: '#161e45', weight: 2, dashArray: '2 8', lineCap: 'round', fillColor: '#3ed69b', fillOpacity: 0.08 }}
+              pathOptions={{ color: '#1c1c1f', weight: 2, dashArray: '2 8', lineCap: 'round', fillColor: '#5cc690', fillOpacity: 0.08 }}
             />
           )}
           {validAccuracy && (
             <Circle
               center={[validAccuracy.lat, validAccuracy.lng]}
               radius={Math.max(validAccuracy.meters, 8)}
-              pathOptions={{ color: '#2f6fe4', weight: 1, opacity: 0.5, fillColor: '#2f6fe4', fillOpacity: 0.12 }}
+              pathOptions={{ color: '#4c7fe0', weight: 1, opacity: 0.5, fillColor: '#4c7fe0', fillOpacity: 0.12 }}
             />
           )}
           {routePoints && (
-            <Polyline positions={routePoints} className="route-line" pathOptions={{ color: '#161e45', weight: 4, dashArray: '1 10', lineCap: 'round', opacity: 0.85 }} />
+            <Polyline positions={routePoints} className="route-line" pathOptions={{ color: '#1c1c1f', weight: 4, dashArray: '1 10', lineCap: 'round', opacity: 0.85 }} />
           )}
           {valid.map((marker) => (
             <Marker
@@ -236,7 +236,7 @@ export default function MapView({
         <ul
           aria-label="Map key"
           style={{ bottom: `calc(var(--map-inset) + 28px)` }}
-          className="absolute left-3 z-[600] flex items-center gap-3 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-bold text-ink-2 shadow-float"
+          className="absolute left-3 z-[600] flex items-center gap-3 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-semibold text-ink-2 shadow-float"
         >
           {legendItems.map((item) => (
             <li key={item.label} className="flex items-center gap-1.5">
