@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Circle, MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import { LocateFixed, MapPinOff, Minus, Plus } from 'lucide-react';
@@ -132,15 +132,27 @@ export default function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey, controlsTop, bottomInset]);
 
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+
   useEffect(() => {
     fit();
   }, [fit]);
 
   useEffect(() => {
     if (!map) return undefined;
-    const observer = new ResizeObserver(() => map.invalidateSize());
+    // A map inside a pop-up is created before it has its final size, so refit once it settles.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fitRef.current());
+    });
     observer.observe(map.getContainer());
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [map]);
 
   const legendItems = [...new Map(valid.map((marker) => [LEGEND[marker.kind]?.label, LEGEND[marker.kind]])).values()].filter(Boolean);
@@ -186,7 +198,7 @@ export default function MapView({
             />
           )}
           {routePoints && (
-            <Polyline positions={routePoints} pathOptions={{ color: '#161e45', weight: 4, dashArray: '1 10', lineCap: 'round', opacity: 0.85 }} />
+            <Polyline positions={routePoints} className="route-line" pathOptions={{ color: '#161e45', weight: 4, dashArray: '1 10', lineCap: 'round', opacity: 0.85 }} />
           )}
           {valid.map((marker) => (
             <Marker

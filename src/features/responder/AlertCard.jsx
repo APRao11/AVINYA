@@ -1,43 +1,8 @@
 import { useId, useState } from 'react';
-import {
-  Ambulance,
-  BellRing,
-  Check,
-  Clock,
-  ExternalLink,
-  ImageOff,
-  MapPin,
-  MessageSquareText,
-  Navigation,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { Ambulance, BellRing, Check, Clock, ImageOff, MapPin, MessageSquareText, X } from 'lucide-react';
 import { Sheet, Spinner } from '../../components/ui.jsx';
 import { emergencyTypeIcon, emergencyTypeLabel, emergencyTypeTint } from '../../lib/emergencyTypes.js';
-import { googleMapsDirectionsUrl } from '../../lib/geo.js';
-import { formatIST, formatRelative } from '../../lib/time.js';
-
-const AMBULANCE_LABELS = {
-  arrived: { text: 'Arrived', className: 'text-mint-700' },
-  not_yet: { text: 'Not yet arrived', className: 'text-warn-700' },
-};
-
-export function ambulanceLabel(status) {
-  return AMBULANCE_LABELS[status] ?? { text: 'Awaiting update from caller', className: 'text-ink-2' };
-}
-
-function stateChips(item) {
-  if (item.status === 'resolved') return [{ label: 'Situation handled', className: 'chip-neutral' }];
-  if (item.responder_status === 'rejected') return [{ label: 'Declined by you', className: 'chip-neutral' }];
-  if (item.responder_status === 'accepted') {
-    const chips = [{ label: 'Responding', className: 'chip-mint' }];
-    if (item.responder_assignment_role === 'primary') chips.push({ label: 'Primary responder', className: 'chip-navy' });
-    if (item.responder_assignment_role === 'secondary') chips.push({ label: 'Backup responder', className: 'chip-info' });
-    return chips;
-  }
-  if (item.accepted_count > 0) return [{ label: 'Someone already accepted', className: 'chip-info' }];
-  return [{ label: 'New alert', className: 'chip-urgent' }];
-}
+import { formatRelative } from '../../lib/time.js';
 
 function PhotoViewer({ src, alt, open, onClose }) {
   return (
@@ -52,7 +17,8 @@ function PhotoViewer({ src, alt, open, onClose }) {
   );
 }
 
-function ScenePhoto({ item, className = '' }) {
+/** Scene photo that opens full size when tapped. */
+export function ScenePhoto({ item, className = '' }) {
   const [state, setState] = useState('loading');
   const [viewing, setViewing] = useState(false);
   const alt = `Scene photo for alert #${item.id}`;
@@ -61,7 +27,7 @@ function ScenePhoto({ item, className = '' }) {
     return (
       <div className={`flex flex-col items-center justify-center gap-1 bg-subtle text-center text-xs font-semibold text-ink-3 ${className}`}>
         <ImageOff size={20} aria-hidden="true" />
-        Photo unavailable
+        No photo
       </div>
     );
   }
@@ -87,163 +53,98 @@ function ScenePhoto({ item, className = '' }) {
   );
 }
 
-function Stat({ icon: Icon, label, value, note }) {
+/** "0.4 km · ~2 min": the two numbers a responder decides on. */
+export function DistanceEta({ item, className = '' }) {
   return (
-    <div className="rounded-2xl bg-subtle p-3">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-3">
-        <Icon size={14} aria-hidden="true" />
-        {label}
-      </p>
-      <p className="mt-0.5 text-xl font-extrabold tnum">{value}</p>
-      {note && <p className="text-[0.75rem] leading-tight text-ink-3">{note}</p>}
-    </div>
-  );
-}
-
-/** Big, unmissable ambulance state so a responder knows at a glance whether 108 is on scene. */
-function AmbulanceBanner({ status, className = '' }) {
-  const arrived = status === 'arrived';
-  return (
-    <div
-      role="status"
-      className={`flex items-center gap-3 rounded-2xl p-3.5 ${arrived ? 'bg-mint-500 text-white' : 'bg-warn-50 text-warn-700'} ${className}`}
-    >
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-          arrived ? 'bg-white text-mint-700' : 'bg-warn-200 text-warn-700'
-        }`}
-      >
-        <Ambulance size={22} aria-hidden="true" />
+    <p className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 font-extrabold tnum ${className}`}>
+      <span className="inline-flex items-center gap-1">
+        <MapPin size={16} aria-hidden="true" className="text-ink-3" />
+        {Number(item.distance_km).toFixed(1)} km
       </span>
-      <div className="min-w-0">
-        <p className="text-lg font-extrabold leading-tight">{arrived ? 'Ambulance has arrived' : 'Ambulance not here yet'}</p>
-        <p className={`text-sm font-medium ${arrived ? 'text-white/90' : 'text-ink-2'}`}>
-          {arrived ? 'The caller confirmed it is at the scene.' : 'The caller will update this when it arrives.'}
-        </p>
-      </div>
-    </div>
+      <span className="inline-flex items-center gap-1">
+        <Clock size={16} aria-hidden="true" className="text-ink-3" />~{item.eta_minutes} min
+      </span>
+    </p>
   );
 }
 
-export default function AlertCard({ item, online, busyAction, now, onAccept, onDecline, onHandled }) {
-  const resolved = item.status === 'resolved';
+export function AmbulanceChip({ status }) {
+  if (status !== 'arrived') return null;
+  return (
+    <span className="chip chip-mint" role="status">
+      <Ambulance size={13} aria-hidden="true" />
+      Ambulance arrived
+    </span>
+  );
+}
+
+/** An alert waiting for your decision (or one you declined). Roomy, with the two numbers that matter up front. */
+export default function AlertCard({ item, online, busyAction, now, onAccept, onDecline }) {
   const TypeIcon = emergencyTypeIcon(item.emergency_type);
-  const chips = stateChips(item);
+  const declined = item.responder_status === 'rejected';
   const othersAccepted = item.accepted_count > 0;
-  const acceptLabel = othersAccepted && item.responder_status !== 'accepted' ? 'Accept as secondary' : 'Accept';
-  const who = `${item.handled_by_type || 'Someone'}${item.handled_by_name ? ` (${item.handled_by_name})` : ''}`;
   const busy = Boolean(busyAction);
+  const acceptLabel = declined ? 'Accept anyway' : othersAccepted ? 'Join as backup' : 'Accept';
 
   return (
-    <article aria-labelledby={`alert-${item.id}-title`} className={`card overflow-hidden ${resolved ? 'opacity-75' : ''}`}>
-      <div className="flex gap-3.5 p-4">
-        <ScenePhoto item={item} className="h-[5.5rem] w-[5.5rem] shrink-0 rounded-2xl" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {chips.map((chip) => (
-              <span key={chip.label} className={`chip ${chip.className}`}>
-                {chip.label}
-              </span>
-            ))}
-          </div>
-          <h3 id={`alert-${item.id}-title`} className="mt-1.5 flex items-center gap-1.5 text-base">
-            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${emergencyTypeTint(item.emergency_type)}`}>
-              <TypeIcon size={14} aria-hidden="true" />
-            </span>
-            <span className="truncate">{emergencyTypeLabel(item.emergency_type)}</span>
-            <span className="text-ink-3 tnum">#{item.id}</span>
-          </h3>
-          <p className="mt-0.5 text-xs text-ink-3 tnum">
-            Reported {formatIST(item.created_at)} · {formatRelative(item.created_at, now)}
-          </p>
-        </div>
-      </div>
-
-      <div className="px-4">
-        <AmbulanceBanner status={item.ambulance_arrival_status} />
-      </div>
-
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5 px-4">
-        <Stat icon={MapPin} label="Distance" value={`${Number(item.distance_km).toFixed(1)} km`} />
-        <Stat icon={Clock} label="Travel time" value={`~${item.eta_minutes} min`} />
-      </div>
-
-      {item.description && (
-        <p className="mx-4 mt-2.5 flex items-start gap-2.5 rounded-2xl bg-subtle p-3.5 text-sm">
-          <MessageSquareText size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
-          <span className="min-w-0 font-semibold">{item.description}</span>
-        </p>
-      )}
-
-      {resolved && (
-        <p className="mx-4 mt-4 rounded-2xl bg-subtle p-3.5 text-sm font-bold" role="status">
-          <ShieldCheck size={17} aria-hidden="true" className="mr-1.5 inline align-[-3px] text-mint-700" />
-          {who} said this emergency was handled. It will leave this page shortly.
-        </p>
-      )}
-
-      {!resolved && item.responder_status === 'accepted' && (
-        <div className="mx-4 mt-4 rounded-2xl bg-mint-50 p-3.5 text-sm text-ink-2">
-          {item.responder_assignment_role === 'primary' ? (
-            <p>
-              <strong className="text-ink">You are the primary responder.</strong> You are closest. Head to the scene.
-            </p>
-          ) : (
-            <p>
-              <strong className="text-ink">You are a backup responder.</strong> Stay ready. Someone closer is on the way.
-            </p>
-          )}
-          {item.accepted_count > 1 && <p className="mt-1 font-semibold tnum">{item.accepted_count} responders have accepted.</p>}
-        </div>
-      )}
-
-      {!resolved && (
-        <div className="flex gap-2.5 p-4">
-          {item.responder_status === 'accepted' ? (
-            <>
-              <a
-                href={googleMapsDirectionsUrl(item.latitude, item.longitude)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-dark flex-1"
-              >
-                <Navigation size={18} aria-hidden="true" />
-                Navigate
-                <ExternalLink size={14} aria-hidden="true" />
-                <span className="sr-only">(opens Google Maps in a new tab)</span>
-              </a>
-              <button type="button" className="btn btn-soft" onClick={() => onHandled(item)} disabled={busy}>
-                {busyAction === 'handled' ? <Spinner size={18} /> : <ShieldCheck size={18} aria-hidden="true" />}
-                Situation handled
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn btn-dark flex-1"
-                onClick={() => onAccept(item)}
-                disabled={!online || busy}
-                aria-describedby={!online ? `alert-${item.id}-offline` : undefined}
-              >
-                {busyAction === 'accept' ? <Spinner size={18} /> : <Check size={18} aria-hidden="true" />}
-                {acceptLabel}
-              </button>
-              {item.responder_status === 'incoming' && (
-                <button type="button" className="btn btn-light" onClick={() => onDecline(item)} disabled={busy}>
-                  {busyAction === 'decline' ? <Spinner size={18} /> : <X size={18} aria-hidden="true" />}
-                  Decline
-                </button>
+    <article
+      aria-labelledby={`alert-${item.id}-title`}
+      className={`card flex h-full flex-col overflow-hidden rounded-[1.5rem] ${declined ? 'opacity-80' : ''}`}
+    >
+      <div className={`h-1.5 ${declined ? 'bg-line-strong' : othersAccepted ? 'bg-info-500' : 'bg-urgent-500'}`} aria-hidden="true" />
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="flex gap-4">
+          <ScenePhoto item={item} className="h-24 w-24 shrink-0 rounded-2xl" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {declined ? (
+                <span className="chip chip-neutral">Declined</span>
+              ) : othersAccepted ? (
+                <span className="chip chip-info">Help on the way · backup welcome</span>
+              ) : (
+                <span className="chip chip-urgent">Needs a responder</span>
               )}
-            </>
+              <AmbulanceChip status={item.ambulance_arrival_status} />
+            </div>
+            <h3 id={`alert-${item.id}-title`} className="mt-1.5 flex items-center gap-2 text-lg">
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${emergencyTypeTint(item.emergency_type)}`}>
+                <TypeIcon size={16} aria-hidden="true" />
+              </span>
+              <span className="truncate">{emergencyTypeLabel(item.emergency_type)}</span>
+            </h3>
+            <DistanceEta item={item} className="mt-1 text-base" />
+            <p className="mt-0.5 text-xs text-ink-3 tnum">
+              #{item.id} · {formatRelative(item.created_at, now)}
+            </p>
+          </div>
+        </div>
+
+        {item.description && (
+          <p className="mt-3.5 flex items-start gap-2.5 rounded-2xl bg-subtle p-3 text-sm text-ink-2">
+            <MessageSquareText size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
+            <span className="line-clamp-3 min-w-0 font-medium">{item.description}</span>
+          </p>
+        )}
+
+        <div className="mt-auto flex gap-2.5 pt-4">
+          <button
+            type="button"
+            className={`btn flex-1 ${declined ? 'btn-soft' : 'btn-dark'}`}
+            onClick={() => onAccept(item)}
+            disabled={!online || busy}
+          >
+            {busyAction === 'accept' ? <Spinner size={18} /> : <Check size={18} aria-hidden="true" />}
+            {acceptLabel}
+          </button>
+          {!declined && (
+            <button type="button" className="btn btn-light" onClick={() => onDecline(item)} disabled={busy}>
+              {busyAction === 'decline' ? <Spinner size={18} /> : <X size={18} aria-hidden="true" />}
+              Decline
+            </button>
           )}
         </div>
-      )}
-      {!online && !resolved && item.responder_status !== 'accepted' && (
-        <p id={`alert-${item.id}-offline`} className="-mt-2 px-4 pb-4 text-xs font-semibold text-ink-3">
-          Go online to accept alerts.
-        </p>
-      )}
+        {!online && <p className="mt-2 text-xs font-semibold text-ink-3">Go online to accept alerts.</p>}
+      </div>
     </article>
   );
 }
@@ -268,17 +169,20 @@ export function NewAlertSheet({ item, now, busyAction, onAccept, onDecline, onCl
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${emergencyTypeTint(item.emergency_type)}`}>
               <TypeIcon size={20} aria-hidden="true" />
             </span>
-            {emergencyTypeLabel(item.emergency_type)} <span className="text-ink-3 tnum">#{item.id}</span>
+            {emergencyTypeLabel(item.emergency_type)}
           </h2>
-          <p className="mt-1 text-sm text-ink-3 tnum">Reported {formatRelative(item.created_at, now)}</p>
+          <p className="mt-1 text-sm text-ink-3 tnum">
+            #{item.id} · reported {formatRelative(item.created_at, now)}
+          </p>
 
-          <ScenePhoto item={item} className="mt-4 aspect-[16/10] w-full rounded-2xl" />
-
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <Stat icon={MapPin} label="Distance" value={`${Number(item.distance_km).toFixed(1)} km`} />
-            <Stat icon={Clock} label="Travel time" value={`~${item.eta_minutes} min`} />
+          <div className="mt-4 flex gap-4">
+            <ScenePhoto item={item} className="aspect-square w-28 shrink-0 rounded-2xl sm:w-36" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+              <p className="text-3xl font-extrabold leading-none tnum">{Number(item.distance_km).toFixed(1)} km</p>
+              <p className="text-lg font-bold text-ink-2 tnum">~{item.eta_minutes} min away</p>
+              <AmbulanceChip status={item.ambulance_arrival_status} />
+            </div>
           </div>
-          <AmbulanceBanner status={item.ambulance_arrival_status} className="mt-2.5" />
           {item.description && (
             <p className="mt-3 rounded-2xl bg-subtle p-3.5 text-sm">
               <span className="text-ink-3">Caller's note: </span>

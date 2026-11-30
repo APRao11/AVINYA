@@ -1,64 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Ambulance,
-  BadgeCheck,
-  Check,
-  ChevronDown,
-  Clock,
-  Home,
-  Radar,
-  ShieldCheck,
-  Users,
-  WifiOff,
-} from 'lucide-react';
+import { Ambulance, BadgeCheck, Check, Clock, Home, Map as MapIcon, ShieldCheck, Users, WifiOff, X } from 'lucide-react';
 import { HelpIconButton } from '../../components/Help.jsx';
 import MapView from '../../components/MapView.jsx';
-import { Avatar, Call108Pill, ConfirmSheet, initialsOf, LiveAnnouncer, Notice } from '../../components/ui.jsx';
+import { Avatar, Call108Pill, ConfirmSheet, initialsOf, LiveAnnouncer, Notice, Sheet } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { emergencyTypeIcon, emergencyTypeLabel, emergencyTypeTint } from '../../lib/emergencyTypes.js';
 import { formatCoord, hasCoords } from '../../lib/geo.js';
 import { useEmergencySocket, useSocketConnected } from '../../lib/socket.js';
 import { formatIST, parseServerTime } from '../../lib/time.js';
 import FirstAidGuidance from './FirstAidGuidance.jsx';
+import RadarStage from './RadarStage.jsx';
 
 const POLL_MS = 3000;
 const EXPANSION_SECONDS = 30;
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
+/** Written for the bystander, who sees "You" for their own actions. */
 export function handledSentence(type, name) {
-  return `${type || 'Someone'}${name ? ` (${name})` : ''} said this emergency was handled.`;
+  if (type === 'Bystander') return 'You said this emergency was handled.';
+  const who = type === 'Secondary responder' ? 'backup responder' : type === 'Primary responder' ? 'primary responder' : null;
+  if (name) return `${name}${who ? ` (${who})` : ''} said this emergency was handled.`;
+  return `${who ? `The ${who}` : 'Someone'} said this emergency was handled.`;
 }
 
-function Tracker({ stage }) {
-  const steps = ['Alert sent', 'Responder assigned', 'Handled'];
-  return (
-    <ol className="mt-5 flex items-start" aria-label="Progress">
-      {steps.map((label, index) => {
-        const done = index < stage || (index === stage && stage === 2);
-        const current = index === stage && stage !== 2;
-        return (
-          <li key={label} className="flex flex-1 flex-col items-center text-center" aria-current={current ? 'step' : undefined}>
-            <div className="flex w-full items-center">
-              <span className={`h-0.5 flex-1 ${index === 0 ? 'opacity-0' : index <= stage ? 'bg-mint-500' : 'bg-line'}`} aria-hidden="true" />
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
-                  done ? 'bg-mint-500 text-white' : current ? 'bg-navy-800 text-white ring-4 ring-navy-100' : 'bg-line text-ink-3'
-                }`}
-              >
-                {done ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : index + 1}
-              </span>
-              <span className={`h-0.5 flex-1 ${index === steps.length - 1 ? 'opacity-0' : index < stage ? 'bg-mint-500' : 'bg-line'}`} aria-hidden="true" />
-            </div>
-            <span className={`mt-1.5 text-xs font-bold ${done || current ? 'text-ink' : 'text-ink-3'}`}>
-              {label}
-              <span className="sr-only">{done ? ' (done)' : current ? ' (current)' : ''}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
+/** Who confirmed the ambulance, from the bystander's point of view. */
+function ambulanceSentence(emergency) {
+  if (emergency.ambulance_reported_by_type === 'bystander') return 'You confirmed the ambulance is here';
+  if (emergency.ambulance_reported_by_type === 'responder') {
+    const role = emergency.ambulance_reported_by_role === 'primary' ? 'primary responder' : 'backup responder';
+    return `${emergency.ambulance_reported_by_name ?? 'A responder'} (${role}) confirmed the ambulance is here`;
+  }
+  return 'The ambulance is here';
 }
 
 function DetailRow({ label, children }) {
@@ -70,6 +43,26 @@ function DetailRow({ label, children }) {
   );
 }
 
+const ROUND_TONES = {
+  dark: 'bg-navy-800 text-white shadow-float hover:bg-navy-900',
+  light: 'bg-surface text-navy-800 shadow-card ring-1 ring-line-strong hover:bg-subtle',
+  mint: 'bg-mint-400 text-navy-900 shadow-card hover:bg-mint-500',
+  done: 'bg-mint-100 text-mint-800',
+};
+
+function RoundAction({ label, icon: Icon, tone = 'light', onClick, disabled = false }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="group flex w-20 flex-col items-center gap-1.5 disabled:cursor-default">
+      <span
+        className={`flex h-14 w-14 items-center justify-center rounded-full transition group-active:scale-95 ${ROUND_TONES[tone]}`}
+      >
+        <Icon size={24} aria-hidden="true" />
+      </span>
+      <span className="text-center text-xs font-extrabold leading-tight text-ink-2">{label}</span>
+    </button>
+  );
+}
+
 export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   const id = initialEmergency.id;
   const [emergency, setEmergency] = useState(initialEmergency);
@@ -78,6 +71,9 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   const [now, setNow] = useState(() => Date.now());
   const [resolvedNotice, setResolvedNotice] = useState(null);
   const [confirm, setConfirm] = useState(null); // ambulance | handled | leave
+  const [mapOpen, setMapOpen] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
+  const withdrawnTimer = useRef(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
   const connected = useSocketConnected();
@@ -109,6 +105,8 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
 
   const gone = loadState === 'gone';
 
+  useEffect(() => () => clearTimeout(withdrawnTimer.current), []);
+
   // Poll every 3 s in addition to the socket, so updates arrive even if websockets are blocked.
   useEffect(() => {
     if (gone) return undefined;
@@ -125,6 +123,12 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
     onUpdate: (payload) => {
       if (Number(payload?.emergencyId) !== id) return;
       if (payload.reason === 'resolved') setResolvedNotice({ type: payload.handled_by_type, name: payload.handled_by_name });
+      if (payload.reason === 'rejected' && payload.withdrawn) {
+        // A responder who had accepted can't make it after all: say so, plainly, for a little while.
+        setWithdrawn(true);
+        clearTimeout(withdrawnTimer.current);
+        withdrawnTimer.current = setTimeout(() => setWithdrawn(false), 20000);
+      }
       if (payload.reason === 'expired') {
         setLoadState('gone');
         return;
@@ -161,17 +165,39 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
   const ambulanceArrived = emergency.ambulance_arrival_status === 'arrived';
   const TypeIcon = emergencyTypeIcon(emergency.emergency_type);
 
-  const searchSentence =
-    matched > 0
-      ? `${plural(matched, 'verified responder', 'verified responders')} alerted within ${radius >= 2 ? '2' : '1'} km`
-      : `Searching for verified responders within ${radius >= 2 ? '2' : '1'} km`;
+  const phase = isResolved ? 'resolved' : accepted ? 'accepted' : 'searching';
+  const areaKm = radius >= 2 ? 2 : 1;
+
+  let headline;
+  let subline;
+  if (isResolved) {
+    headline = 'Situation handled';
+    subline = handledSentence(handledType, handledName);
+  } else if (accepted) {
+    headline = `${primaryName ?? 'A responder'} is on the way`;
+    subline = [primaryRole, eta ? `about ${eta} min away` : null].filter(Boolean).join(' · ') || 'Help is coming';
+  } else if (radius >= 2) {
+    headline = 'Searching wider';
+    subline =
+      matched > 0
+        ? `${plural(matched, 'verified responder', 'verified responders')} alerted within 2 km. Waiting for someone to accept.`
+        : "No one is very close yet. We'll keep looking. Stay with the person and keep 108 on the line.";
+  } else {
+    headline = 'Alerting help near you';
+    subline =
+      matched > 0
+        ? `${plural(matched, 'verified responder', 'verified responders')} alerted within 1 km`
+        : 'Reaching verified responders within 1 km';
+  }
+  const searchSentence = `${headline}. ${subline}`;
 
   let announcement;
   if (isResolved) announcement = handledSentence(handledType, handledName);
   else if (hasPrimary)
     announcement = `Primary responder selected: ${primaryName ?? 'a responder'}${primaryRole ? `, ${primaryRole}` : ''}. About ${eta ?? '?'} minutes away.`;
-  else announcement = `${emergency.status}. ${searchSentence}.`;
-  if (ambulanceArrived) announcement += ' Ambulance arrived.';
+  else announcement = searchSentence;
+  if (ambulanceArrived) announcement += ` ${ambulanceSentence(emergency)}.`;
+  if (withdrawn) announcement += " A responder can't make it.";
 
   async function runAction(path, body) {
     setBusy(true);
@@ -232,15 +258,14 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
     });
   }
 
-  const stage = isResolved ? 2 : accepted ? 1 : 0;
   const live = connected && loadState === 'ok';
 
   return (
     <div className="min-h-dvh">
       <LiveAnnouncer message={announcement} />
 
-      <header className="sticky top-0 z-[1050] bg-bg">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-2 sm:px-4">
+      <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-2 sm:px-4">
           <button type="button" className="icon-btn" onClick={requestExit} aria-label="Return home">
             <Home size={22} aria-hidden="true" />
           </button>
@@ -256,220 +281,182 @@ export default function LiveStatus({ initialEmergency, headingRef, onExit }) {
         </div>
       </header>
 
-      <main id="main" className="mx-auto max-w-5xl px-4 pb-12 pt-1">
-        {loadState === 'offline' && (
-          <Notice tone="warn" icon={WifiOff} className="mb-4">
-            Connection lost. We'll keep retrying. Your alert is still active. Keep 108 on the line.
-          </Notice>
-        )}
+      <main id="main" className="mx-auto max-w-6xl px-4 pb-10 pt-1 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-14">
+        {/* The hero: the search itself, then the few things a bystander can do */}
+        <div className="lg:sticky lg:top-20">
+          {loadState === 'offline' && (
+            <Notice tone="warn" icon={WifiOff} className="mb-3">
+              Connection lost. We'll keep retrying. Your alert is still active. Keep 108 on the line.
+            </Notice>
+          )}
+          {withdrawn && !isResolved && (
+            <Notice tone="warn" className="mb-3">
+              {accepted
+                ? "A responder can't make it, but another is still on the way."
+                : "A responder who accepted can't make it. We're alerting others. Stay with the person and keep 108 on the line."}
+            </Notice>
+          )}
 
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-5">
-          {/* Left / first on phones: who is coming, then what to do right now */}
-          <div className="space-y-4">
-            {/* Status */}
-            <section aria-labelledby="live-status-title" className="card p-5">
-              <div className="flex items-center gap-3.5">
-                <span
-                  className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-                    isResolved ? 'bg-navy-50 text-navy-700' : accepted ? 'bg-mint-50 text-mint-700' : 'bg-navy-50 text-navy-800'
-                  }`}
-                >
-                  {isResolved ? (
-                    <ShieldCheck size={24} aria-hidden="true" />
-                  ) : accepted ? (
-                    <BadgeCheck size={24} aria-hidden="true" />
-                  ) : (
-                    <Radar size={24} aria-hidden="true" className="animate-pulse" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="kicker">{isResolved ? 'Closed' : accepted ? 'Help is coming' : 'Finding help'}</p>
-                  <h1 id="live-status-title" ref={headingRef} tabIndex={-1} className="text-xl outline-none">
-                    {isResolved ? 'Situation handled' : emergency.status}
-                  </h1>
-                </div>
-              </div>
+          <section aria-labelledby="live-status-title" className="pt-1 text-center">
+            <RadarStage
+              phase={phase}
+              radiusKm={radius}
+              secondsLeft={secondsLeft}
+              expansionSeconds={EXPANSION_SECONDS}
+              matched={matched}
+              scene={{ lat: emergency.latitude, lng: emergency.longitude }}
+              primary={
+                primaryOnMap
+                  ? { lat: emergency.primary_responder_latitude, lng: emergency.primary_responder_longitude, name: primaryName }
+                  : hasPrimary
+                    ? { name: primaryName }
+                    : null
+              }
+            />
+            <div className="mt-3">
+              <h1 id="live-status-title" ref={headingRef} tabIndex={-1} className="text-2xl outline-none sm:text-3xl">
+                {headline}
+              </h1>
+              <p className="mx-auto mt-1 max-w-sm text-sm font-medium text-ink-2">{subline}</p>
 
-              <Tracker stage={stage} />
-
-              {stage === 0 && (
-                <div className="mt-5 space-y-3">
-                  <p className="flex items-center gap-2.5 text-sm">
-                    <Users size={19} aria-hidden="true" className="shrink-0 text-navy-700" />
-                    {matched > 0 ? (
-                      <span>
-                        <strong className="tnum">{plural(matched, 'verified responder', 'verified responders')}</strong> alerted
-                        within <span className="tnum">{radius >= 2 ? 2 : 1} km</span>
-                      </span>
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                {phase === 'searching' && radius < 2 && (
+                  <span className="chip chip-neutral px-3 py-1 text-sm">
+                    {secondsLeft > 0 ? (
+                      <>
+                        Searching wider in <span className="tnum font-extrabold">{secondsLeft}s</span>
+                      </>
                     ) : (
-                      <span>{searchSentence}…</span>
+                      'Searching wider…'
                     )}
-                  </p>
-                  {radius < 2 ? (
-                    <div className="rounded-2xl bg-subtle p-3.5">
-                      <p className="flex items-center justify-between text-sm font-bold">
-                        <span>{secondsLeft > 0 ? 'Expanding to 2 km in' : 'Expanding to 2 km…'}</span>
-                        {secondsLeft > 0 && <span className="text-lg tnum">{secondsLeft}s</span>}
-                      </p>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-navy-100" aria-hidden="true">
-                        <div
-                          className="h-full rounded-full bg-navy-800 transition-[width] duration-1000 ease-linear"
-                          style={{ width: `${(secondsLeft / EXPANSION_SECONDS) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="rounded-2xl bg-subtle p-3.5 text-sm text-ink-2">
-                      {matched === 0
-                        ? "No verified responder is close by yet. We'll keep looking. Stay with the person and keep 108 on the line."
-                        : 'Waiting for a responder to accept. Stay with the person.'}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {stage === 1 && (
-                <div className="mt-5">
-                  <div className="flex items-center gap-3 rounded-2xl bg-subtle p-3.5">
-                    <Avatar name={primaryName ?? 'Responder'} size={52} />
-                    <div className="min-w-0 flex-1">
-                      <span className="chip chip-mint">Primary responder</span>
-                      <p className="mt-1 truncate text-lg font-extrabold">{primaryName ?? 'Responder'}</p>
-                      {primaryRole && <p className="text-sm text-ink-3">{primaryRole}</p>}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-extrabold tnum">{eta ? `~${eta} min` : '—'}</p>
-                      <p className="text-xs font-semibold text-ink-3">away</p>
-                    </div>
-                  </div>
-                  {backups > 0 && (
-                    <p className="mt-3 flex items-center gap-2 px-1 text-sm text-ink-3 tnum">
-                      <Users size={15} aria-hidden="true" />
-                      {plural(backups, 'backup responder', 'backup responders')} also coming
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {stage === 2 && (
-                <div className="mt-5 rounded-2xl bg-mint-50 p-4">
-                  <p className="font-extrabold">{handledSentence(handledType, handledName)}</p>
-                  <p className="mt-0.5 text-sm text-ink-2">Responders were notified. Thank you for helping.</p>
-                </div>
-              )}
-            </section>
-
-            <FirstAidGuidance emergencyId={id} emergencyType={emergency.emergency_type} description={emergency.description} />
-          </div>
-
-          {/* Right / below on phones: map, updates for responders, details */}
-          <div className="space-y-4">
-            <section aria-label="Map" className="card overflow-hidden">
-              <MapView
-                height={260}
-                rounded="rounded-none"
-                label="Map of the emergency and the responder"
-                markers={markers}
-                route={primaryOnMap}
-                circle={!accepted && !isResolved ? { lat: emergency.latitude, lng: emergency.longitude, radiusKm: radius } : null}
-                overlay={
-                  primaryOnMap && eta ? (
-                    <span className="chip chip-navy px-3 py-1.5 text-sm shadow-float">
-                      <span className="tnum">Responder ~{eta} min away</span>
-                    </span>
-                  ) : null
-                }
-              />
-            </section>
-
-            {/* Quick actions */}
-            {!isResolved && (
-              <section aria-labelledby="actions-title" className="card p-5">
-                <h2 id="actions-title" className="section-title">
-                  Update responders
-                </h2>
-                {actionError && (
-                  <Notice tone="error" className="mt-3">
-                    {actionError}
-                  </Notice>
-                )}
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  {ambulanceArrived ? (
-                    <div className="flex flex-col rounded-2xl bg-mint-50 p-4" role="status">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-500 text-white">
-                        <Ambulance size={20} aria-hidden="true" />
-                      </span>
-                      <span className="mt-3 text-sm font-extrabold">Ambulance arrived — responders updated.</span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirm('ambulance')}
-                      className="flex flex-col rounded-2xl bg-subtle p-4 text-left transition hover:bg-navy-50 active:scale-[0.98]"
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-navy-800 text-white">
-                        <Ambulance size={20} aria-hidden="true" />
-                      </span>
-                      <span className="mt-3 font-extrabold">Ambulance arrived</span>
-                      <span className="text-xs font-medium text-ink-3">Only when it's physically here</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setConfirm('handled')}
-                    className="flex flex-col rounded-2xl bg-subtle p-4 text-left transition hover:bg-navy-50 active:scale-[0.98]"
-                  >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-navy-900">
-                      <ShieldCheck size={20} aria-hidden="true" />
-                    </span>
-                    <span className="mt-3 font-extrabold">Situation handled</span>
-                    <span className="text-xs font-medium text-ink-3">Help no longer needed</span>
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* Details: collapsed until the bystander asks for them */}
-            <details className="card group p-5">
-              <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${emergencyTypeTint(emergency.emergency_type)}`}>
-                  <TypeIcon size={20} aria-hidden="true" />
-                </span>
-                <span className="flex-1">
-                  <h2 className="section-title">Alert details</h2>
-                  <span className="text-xs font-semibold text-ink-3">Tap to view what you sent</span>
-                </span>
-                <ChevronDown size={20} aria-hidden="true" className="text-ink-3 transition-transform group-open:rotate-180" />
-              </summary>
-              <dl className="mt-2 divide-y divide-line text-sm">
-                <DetailRow label="Alert ID">
-                  <span className="tnum">#{id}</span>
-                </DetailRow>
-                <DetailRow label="Sent">
-                  <span className="tnum">{formatIST(emergency.created_at)}</span>
-                </DetailRow>
-                <DetailRow label="Emergency">{emergencyTypeLabel(emergency.emergency_type)}</DetailRow>
-                <DetailRow label="Search radius">
-                  <span className="tnum">{radius >= 2 ? '2 km (expanded)' : '1 km'}</span>
-                </DetailRow>
-                <DetailRow label="Location">
-                  <span className="tnum">
-                    {hasCoords(emergency.latitude, emergency.longitude)
-                      ? `${formatCoord(emergency.latitude)}, ${formatCoord(emergency.longitude)}`
-                      : 'Unknown'}
                   </span>
-                </DetailRow>
-                {emergency.description && <DetailRow label="Your note">{emergency.description}</DetailRow>}
-              </dl>
-            </details>
+                )}
+                {phase === 'accepted' && backups > 0 && (
+                  <span className="chip chip-neutral px-3 py-1 text-sm tnum">
+                    <Users size={14} aria-hidden="true" />
+                    {plural(backups, 'backup', 'backups')} also coming
+                  </span>
+                )}
+                {ambulanceArrived && (
+                  <span className="chip chip-mint whitespace-normal px-3 py-1.5 text-left text-sm" role="status">
+                    <Ambulance size={15} aria-hidden="true" className="shrink-0" />
+                    {ambulanceSentence(emergency)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </section>
 
-            <button type="button" className="btn btn-light btn-lg btn-block" onClick={requestExit}>
-              <Home size={20} aria-hidden="true" />
-              Return home
-            </button>
+          {/* Quick actions as round buttons, like a phone dialer */}
+          <div className="mt-5 flex items-start justify-center gap-7">
+            <RoundAction label="View map" onClick={() => setMapOpen(true)} tone="dark" icon={MapIcon} />
+            {isResolved ? (
+              <RoundAction label="Home" onClick={onExit} tone="light" icon={Home} />
+            ) : (
+              <>
+                <RoundAction
+                  label={ambulanceArrived ? 'Ambulance here' : 'Ambulance here?'}
+                  onClick={() => setConfirm('ambulance')}
+                  tone={ambulanceArrived ? 'done' : 'light'}
+                  icon={ambulanceArrived ? Check : Ambulance}
+                  disabled={ambulanceArrived}
+                />
+                <RoundAction label="All handled" onClick={() => setConfirm('handled')} tone="mint" icon={ShieldCheck} />
+              </>
+            )}
           </div>
+          {actionError && (
+            <Notice tone="error" className="mt-4">
+              {actionError}
+            </Notice>
+          )}
+        </div>
+
+        <div className="mt-6 lg:mt-0">
+          <FirstAidGuidance emergencyId={id} emergencyType={emergency.emergency_type} description={emergency.description} />
         </div>
       </main>
+
+      {/* The map is a pop-up, not another page: close it and you are right back here */}
+      <Sheet open={mapOpen} onClose={() => setMapOpen(false)} labelledBy="map-sheet-title" wide>
+        <div className="relative">
+          <MapView
+            height="min(62dvh, 30rem)"
+            rounded="rounded-none"
+            label="Map of the emergency and the responder"
+            markers={markers}
+            route={primaryOnMap}
+            circle={!accepted && !isResolved ? { lat: emergency.latitude, lng: emergency.longitude, radiusKm: radius } : null}
+            controlsTop={12}
+            bottomInset={84}
+          >
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[650]">
+              <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface/95 p-2 pr-5 shadow-float backdrop-blur">
+                {hasPrimary ? (
+                  <>
+                    <Avatar name={primaryName ?? 'Responder'} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-extrabold leading-tight">{primaryName ?? 'Responder'}</p>
+                      <p className="truncate text-xs font-semibold text-ink-3">{primaryRole ?? 'On the way'}</p>
+                    </div>
+                    <p className="text-right text-lg font-extrabold leading-none tnum">
+                      {eta ? `~${eta} min` : '—'}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-urgent-600 text-white">
+                      <BadgeCheck size={22} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-extrabold leading-tight">{isResolved ? 'Situation handled' : 'Your location'}</p>
+                      <p className="truncate text-xs font-semibold text-ink-3">
+                        {isResolved ? 'This alert is closed' : `Searching within ${areaKm} km`}
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </MapView>
+          <button
+            type="button"
+            className="icon-btn icon-btn-float absolute left-3 top-3 z-[700] h-10 w-10"
+            onClick={() => setMapOpen(false)}
+            aria-label="Close map"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="px-5 pb-6 pt-4">
+          <h2 id="map-sheet-title" className="section-title flex items-center gap-2.5">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${emergencyTypeTint(emergency.emergency_type)}`}>
+              <TypeIcon size={19} aria-hidden="true" />
+            </span>
+            Alert details
+          </h2>
+          <dl className="mt-2 divide-y divide-line text-sm">
+            <DetailRow label="Alert ID">
+              <span className="tnum">#{id}</span>
+            </DetailRow>
+            <DetailRow label="Sent">
+              <span className="tnum">{formatIST(emergency.created_at)}</span>
+            </DetailRow>
+            <DetailRow label="Emergency">{emergencyTypeLabel(emergency.emergency_type)}</DetailRow>
+            <DetailRow label="Search radius">
+              <span className="tnum">{radius >= 2 ? '2 km (widened)' : '1 km'}</span>
+            </DetailRow>
+            <DetailRow label="Location">
+              <span className="tnum">
+                {hasCoords(emergency.latitude, emergency.longitude)
+                  ? `${formatCoord(emergency.latitude)}, ${formatCoord(emergency.longitude)}`
+                  : 'Unknown'}
+              </span>
+            </DetailRow>
+            {emergency.description && <DetailRow label="Your note">{emergency.description}</DetailRow>}
+          </dl>
+        </div>
+      </Sheet>
 
       <ConfirmSheet
         open={confirm === 'ambulance'}

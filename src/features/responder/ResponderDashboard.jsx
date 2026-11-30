@@ -1,32 +1,48 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Ambulance,
   BadgeCheck,
   Ban,
   Check,
+  BellRing,
   ChevronDown,
   Clock3,
-  Inbox,
+  HandHeart,
   LocateOff,
   Power,
   RefreshCw,
   ShieldCheck,
+  TriangleAlert,
   UserPlus,
   UserRoundX,
+  WifiOff,
 } from 'lucide-react';
 import AppShell from '../../components/AppShell.jsx';
 import { HelpIconButton } from '../../components/Help.jsx';
-import MapView from '../../components/MapView.jsx';
-import { Avatar, ConfirmSheet, EmptyState, Notice, Sheet, Snackbar, Spinner, Switch, useSnackbar } from '../../components/ui.jsx';
+import { Avatar, ConfirmSheet, EmptyState, Notice, Sheet, Snackbar, Spinner, useSnackbar } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
+import { chime, startAlertLoop, stopAlertLoop, unlockAudio } from '../../lib/alerts.js';
 import { emergencyTypeLabel } from '../../lib/emergencyTypes.js';
 import { geoErrorKind, locateResponder } from '../../lib/geo.js';
-import { useEmergencySocket } from '../../lib/socket.js';
+import { enablePush, notificationPermission, onServiceWorkerMessage, showLocalAlert, syncPush } from '../../lib/push.js';
+import { useEmergencySocket, useSocketConnected } from '../../lib/socket.js';
 import { getStoredResponderId, local, RESPONDER_KEY } from '../../lib/storage.js';
 import { formatISTTime } from '../../lib/time.js';
+import { useWakeLock } from '../../lib/useWakeLock.js';
 import AlertCard, { NewAlertSheet } from './AlertCard.jsx';
+import MissionCard, { MissionMapSheet } from './MissionCard.jsx';
+import ReadinessSheet, { useAlertReadiness } from './ReadinessSheet.jsx';
+import { ImpactSheet, ImpactTeaser, useImpact } from './ResponderRecord.jsx';
+import MapView from '../../components/MapView.jsx';
 
-const REFRESH_MS = 15000;
+// How the page stays current. Alerts arrive by socket the moment they are sent; the 4 s poll and the
+// refreshes on reconnect / return-to-page are safety nets. None of them wait for GPS: location is sent
+// on its own 15 s loop, because a phone can take many seconds (or refuse) to answer.
+const POLL_MS = 4000;
+const GPS_MS = 15000;
+const GPS_TIMEOUT_MS = 25000;
+const GO_ONLINE_GPS_MS = 12000;
 
 const LOCATION_WARNINGS = {
   unsupported: 'This browser cannot share your location. Location access is required for nearby emergency matching.',
@@ -38,17 +54,13 @@ const LOCATION_WARNINGS = {
   sync: "Your location couldn't be sent to AVINYA. We'll retry automatically.",
 };
 
-const TABS = [
-  { key: 'incoming', label: 'Incoming' },
-  { key: 'accepted', label: 'Accepted', srExtra: ' / Responding' },
-  { key: 'declined', label: 'Declined' },
-];
-
-const EMPTY_TEXT = {
-  incoming: { title: 'All quiet nearby', body: 'New alerts within your area pop up here instantly. Keep this page open.' },
-  accepted: { title: 'No accepted alerts', body: 'Alerts you accept appear here with directions.' },
-  declined: { title: 'Nothing declined', body: 'Alerts you decline stay here in case you change your mind.' },
-};
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('Timed out'), { kind: 'timeout' })), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 function VerificationChip({ responder }) {
   if (responder.verified) {
@@ -68,30 +80,133 @@ function VerificationChip({ responder }) {
   );
 }
 
-/** Dark "radar" panel shown instead of the map while offline, with the big Go online button. */
-function OfflinePanel({ onGoOnline, busy }) {
+/** Small online/offline switch that lives in the header, out of the way of the alerts. */
+function OnlineToggle({ online, busy, onToggle }) {
   return (
-    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-navy-800 px-6 text-center text-white">
-      {[300, 220, 140].map((size) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={online}
+      aria-label="Available for alerts"
+      onClick={onToggle}
+      disabled={busy}
+      className={`flex h-10 items-center gap-2 rounded-full pl-3.5 pr-1.5 text-sm font-extrabold transition-colors disabled:opacity-60 ${
+        online ? 'bg-mint-100 text-mint-800' : 'bg-navy-50 text-ink-2'
+      }`}
+    >
+      {online ? 'Online' : 'Offline'}
+      <span className={`relative h-7 w-12 rounded-full transition-colors ${online ? 'bg-mint-700' : 'bg-ink-3'}`}>
         <span
-          key={size}
-          aria-hidden="true"
-          className="absolute rounded-full border border-mint-400/25"
-          style={{ width: size, height: size, top: '50%', left: '50%', transform: 'translate(-50%, -58%)' }}
-        />
-      ))}
-      <button
-        type="button"
-        onClick={onGoOnline}
-        disabled={busy}
-        className="relative flex h-28 w-28 flex-col items-center justify-center rounded-full bg-mint-400 text-navy-900 shadow-float ring-8 ring-mint-400/20 transition-transform active:scale-95 disabled:opacity-70"
+          className={`absolute top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-[left] ${
+            online ? 'left-6' : 'left-1'
+          }`}
+        >
+          {busy && <Spinner size={12} className="text-ink-3" />}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Shown when you are online and nothing needs you: calm, and one glance tells you it is working. */
+function ListeningHero({ lastSync, connected, pushReady, wakeHeld }) {
+  const tip = wakeHeld
+    ? 'This screen stays on while you are online.'
+    : pushReady
+      ? "You'll get a notification even if the screen is off."
+      : 'Keep this screen on so alerts reach you.';
+  return (
+    <section aria-label="Listening for alerts" className="card flex flex-col items-center rounded-[1.75rem] bg-linear-to-b from-mint-50 to-white px-6 py-10 text-center">
+      <div aria-hidden="true" className="relative flex h-44 w-44 items-center justify-center">
+        {[0, 1, 2].map((index) => (
+          <span
+            key={index}
+            className="absolute inset-0 animate-ring-out rounded-full border-2 border-mint-500/60"
+            style={{ animationDelay: `${index}s` }}
+          />
+        ))}
+        <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-mint-400 text-navy-900 shadow-float">
+          <ShieldCheck size={30} strokeWidth={2.4} />
+        </span>
+      </div>
+      <h2 className="mt-3 text-2xl">Listening for emergencies</h2>
+      <p className="mt-0.5 text-sm text-ink-2">Within 2 km of you</p>
+      <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-3 tnum">
+        {connected ? (
+          <>
+            <span className="h-2 w-2 rounded-full bg-mint-500" aria-hidden="true" />
+            Live{lastSync ? ` · checked ${formatISTTime(lastSync)}` : ''}
+          </>
+        ) : (
+          <>
+            <WifiOff size={13} aria-hidden="true" />
+            Reconnecting…
+          </>
+        )}
+      </p>
+      <p className="mt-1 text-xs font-semibold text-ink-3">{tip}</p>
+    </section>
+  );
+}
+
+/** Where alerts can reach you from: your position and the 2 km area around it. */
+function CoverageCard({ online, location, connected }) {
+  const markers = location ? [{ id: 'me', kind: 'self', lat: location.latitude, lng: location.longitude, title: 'You' }] : [];
+  return (
+    <section aria-labelledby="coverage-title" className="card overflow-hidden rounded-[1.5rem]">
+      <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+        <h2 id="coverage-title" className="section-title text-base">
+          Your area
+        </h2>
+        <span className={`chip ${online ? 'chip-mint' : 'chip-neutral'}`}>
+          <span className={`h-2 w-2 rounded-full ${online && connected ? 'bg-mint-500' : 'bg-line-strong'}`} aria-hidden="true" />
+          {online ? (connected ? 'Live' : 'Reconnecting') : 'Offline'}
+        </span>
+      </div>
+      <MapView
+        height={190}
+        rounded="rounded-none"
+        label="Your location and alert area"
+        markers={markers}
+        circle={location && online ? { lat: location.latitude, lng: location.longitude, radiusKm: 2 } : null}
+        legend={false}
+        dim={!online}
+        emptyText={online ? 'Finding your location…' : 'Go online to share your location.'}
+      />
+      <p className="px-4 py-3 text-xs font-semibold text-ink-3">
+        {online ? 'Emergencies within 2 km of you will reach you here.' : 'You are not receiving alerts.'}
+      </p>
+    </section>
+  );
+}
+
+/** One glance: will alerts actually reach this phone? Details open in a sheet. */
+function ReadinessCard({ online, readiness, onOpen }) {
+  const problems = readiness.problems.length;
+  const ok = problems === 0;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className={`card flex w-full items-center gap-3.5 rounded-[1.5rem] p-4 text-left transition hover:-translate-y-0.5 hover:shadow-float ${
+        !ok && online ? 'ring-1 ring-warn-200' : ''
+      }`}
+    >
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+          ok ? 'bg-mint-50 text-mint-700' : 'bg-warn-50 text-warn-700'
+        }`}
       >
-        {busy ? <Spinner size={30} /> : <Power size={30} strokeWidth={2.5} aria-hidden="true" />}
-        <span className="mt-1 text-sm font-extrabold">Go online</span>
-      </button>
-      <p className="relative mt-5 font-bold">You're offline</p>
-      <p className="relative mt-0.5 max-w-xs text-sm text-navy-200">Go online to share your location and receive emergency alerts near you.</p>
-    </div>
+        {ok ? <BellRing size={23} aria-hidden="true" /> : <TriangleAlert size={23} aria-hidden="true" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-lg font-bold leading-tight">{ok ? 'Alerts are set up' : 'Check your alerts'}</span>
+        <span className="block text-sm text-ink-3">
+          {ok ? 'Sound, notifications and location look good.' : `${problems} thing${problems === 1 ? '' : 's'} to fix so alerts reach you.`}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -187,24 +302,30 @@ export default function ResponderDashboard() {
   const [locationIssue, setLocationIssue] = useState(null);
   const [myLocation, setMyLocation] = useState(null);
   const [lastSync, setLastSync] = useState(null);
-  const [tab, setTab] = useState('incoming');
   const [busy, setBusy] = useState({});
-  const [handledTarget, setHandledTarget] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { kind: 'handled' | 'ambulance' | 'cannot', item }
   const [accountOpen, setAccountOpen] = useState(false);
+  const [readinessOpen, setReadinessOpen] = useState(false);
+  const [impactOpen, setImpactOpen] = useState(false);
+  const [mapItemId, setMapItemId] = useState(null);
   const [popupId, setPopupId] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const { snack, show: notify, hide: hideSnack } = useSnackbar();
+  const connected = useSocketConnected();
 
   const currentIdRef = useRef(null);
   currentIdRef.current = currentId;
-  const syncState = useRef({ running: false, again: false });
-  const skipImmediateSync = useRef(false);
-  const socketDebounce = useRef(null);
+  const onlineRef = useRef(false);
+  onlineRef.current = online;
+  const feedRun = useRef({ running: false, again: false });
+  const gpsRun = useRef(false);
   const seenAlerts = useRef(new Set());
-  const tabRefs = useRef({});
 
   const current = responders.find((responder) => responder.id === currentId) ?? null;
   const verifiedResponders = responders.filter((responder) => responder.verified);
+
+  const wakeHeld = useWakeLock(online);
+  const readiness = useAlertReadiness({ responderId: currentId, online, locationIssue, wakeHeld });
 
   const updateResponder = useCallback((updated) => {
     if (!updated) return;
@@ -245,17 +366,12 @@ export default function ResponderDashboard() {
     chooseInitialResponder();
   }, [chooseInitialResponder]);
 
-  // ---------- alerts ----------
+  // ---------- alerts: fetch the feed (never waits for GPS) ----------
   const loadFeed = useCallback(
-    async (responderId, coords) => {
+    async (responderId) => {
       setFeedState((state) => (state === 'ready' ? 'ready' : 'loading'));
-      const params = new URLSearchParams({ responder_id: String(responderId) });
-      if (coords) {
-        params.set('latitude', String(coords.latitude));
-        params.set('longitude', String(coords.longitude));
-      }
       try {
-        const data = await api(`/api/responder/emergencies?${params}`);
+        const data = await api(`/api/responder/emergencies?responder_id=${responderId}`);
         if (responderId !== currentIdRef.current) return;
         setFeed(data);
         setFeedState('ready');
@@ -281,51 +397,81 @@ export default function ResponderDashboard() {
     [loadResponders, notify],
   );
 
-  /** Get GPS, send it to the server, then re-fetch alerts. Overlapping calls are coalesced. */
-  const syncAndLoad = useCallback(async () => {
+  /** Refresh now. Overlapping calls are merged into one follow-up request, so nothing is missed or doubled. */
+  const refreshFeed = useCallback(async () => {
     const responderId = currentIdRef.current;
-    if (!responderId) return;
-    if (syncState.current.running) {
-      syncState.current.again = true;
+    if (!responderId || !onlineRef.current) return;
+    if (feedRun.current.running) {
+      feedRun.current.again = true;
       return;
     }
-    syncState.current.running = true;
+    feedRun.current.running = true;
     try {
-      let coords = null;
-      try {
-        coords = await locateResponder();
-        setMyLocation(coords);
-        setLocationIssue(null);
-        try {
-          await api(`/api/responders/${responderId}/location`, {
-            method: 'PATCH',
-            body: { latitude: coords.latitude, longitude: coords.longitude },
-          });
-        } catch {
-          setLocationIssue('sync');
-        }
-      } catch (error) {
-        setLocationIssue(geoErrorKind(error));
-      }
-      if (responderId === currentIdRef.current) await loadFeed(responderId, coords);
+      await loadFeed(responderId);
     } finally {
-      syncState.current.running = false;
-      if (syncState.current.again) {
-        syncState.current.again = false;
-        syncAndLoad();
+      feedRun.current.running = false;
+      if (feedRun.current.again) {
+        feedRun.current.again = false;
+        refreshFeed();
       }
     }
   }, [loadFeed]);
 
-  // Every 15 s while online: GPS → PATCH location → re-fetch.
+  // ---------- location: its own loop, never blocks alerts ----------
+  const syncLocation = useCallback(async () => {
+    const responderId = currentIdRef.current;
+    if (!responderId || gpsRun.current) return;
+    gpsRun.current = true;
+    try {
+      const coords = await withTimeout(locateResponder(), GPS_TIMEOUT_MS);
+      setMyLocation(coords);
+      setLocationIssue(null);
+      try {
+        await api(`/api/responders/${responderId}/location`, {
+          method: 'PATCH',
+          body: { latitude: coords.latitude, longitude: coords.longitude },
+        });
+      } catch {
+        setLocationIssue('sync');
+      }
+    } catch (error) {
+      setLocationIssue(geoErrorKind(error));
+    } finally {
+      gpsRun.current = false;
+    }
+  }, []);
+
+  // While online: refresh now, then keep the feed current (poll) and the location current (GPS loop).
   useEffect(() => {
     if (!online || !currentId) return undefined;
-    if (skipImmediateSync.current) skipImmediateSync.current = false;
-    else syncAndLoad();
-    const timer = setInterval(syncAndLoad, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [online, currentId, syncAndLoad]);
+    refreshFeed();
+    syncLocation();
+    const poll = setInterval(refreshFeed, POLL_MS);
+    const gps = setInterval(() => {
+      if (document.visibilityState === 'visible') syncLocation();
+    }, GPS_MS);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      refreshFeed();
+      syncLocation();
+    };
+    const onNetwork = () => refreshFeed();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onNetwork);
+    return () => {
+      clearInterval(poll);
+      clearInterval(gps);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onNetwork);
+    };
+  }, [online, currentId, refreshFeed, syncLocation]);
 
+  // Catch up on anything missed while the socket was down.
+  useEffect(() => {
+    if (online && connected) refreshFeed();
+  }, [online, connected, refreshFeed]);
+
+  // The instant an alert is sent, the server pushes it here. Refresh immediately.
   useEmergencySocket({
     joinEvent: 'joinResponder',
     leaveEvent: 'leaveResponder',
@@ -335,12 +481,33 @@ export default function ResponderDashboard() {
       if (payload?.reason === 'resolved') {
         notify('info', `${payload.handled_by_type || 'Someone'} said emergency #${payload.emergencyId} was handled.`);
       }
-      clearTimeout(socketDebounce.current);
-      socketDebounce.current = setTimeout(syncAndLoad, 250);
+      refreshFeed();
     },
   });
 
-  useEffect(() => () => clearTimeout(socketDebounce.current), []);
+  // Messages from the service worker (a push arrived, or a notification was tapped).
+  useEffect(
+    () =>
+      onServiceWorkerMessage((message) => {
+        if (message.type === 'push-alert' || message.type === 'push-open') refreshFeed();
+        if (message.type === 'push-resubscribe' && currentIdRef.current) syncPush(currentIdRef.current);
+      }),
+    [refreshFeed],
+  );
+
+  // Register this phone for closed-app alerts whenever permission is already granted.
+  useEffect(() => {
+    if (online && currentId) syncPush(currentId).then(readiness.refresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, currentId]);
+
+  // Browsers only allow sound after a tap; the first tap anywhere while online unlocks it.
+  useEffect(() => {
+    if (!online) return undefined;
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, [online]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -350,10 +517,11 @@ export default function ResponderDashboard() {
   // ---------- online / offline ----------
   async function goOnline() {
     const responderId = currentId;
+    unlockAudio(); // inside the tap, so the alert sound is allowed later
+    if (notificationPermission() === 'default') enablePush(responderId).then(readiness.refresh);
     setToggling(true);
-    let coords = null;
     try {
-      coords = await locateResponder();
+      const coords = await withTimeout(locateResponder(), GO_ONLINE_GPS_MS);
       setMyLocation(coords);
       setLocationIssue(null);
       try {
@@ -373,16 +541,13 @@ export default function ResponderDashboard() {
         body: { available: true },
       });
       updateResponder(responder);
+      setOnline(true);
+      notify('ok', "You're online. Nearby alerts will appear here.");
     } catch (error) {
       notify('error', error.message);
+    } finally {
       setToggling(false);
-      return;
     }
-    skipImmediateSync.current = true;
-    setOnline(true);
-    setToggling(false);
-    notify('ok', "You're online. Nearby alerts will appear here.");
-    await loadFeed(responderId, coords);
   }
 
   async function goOffline() {
@@ -415,10 +580,10 @@ export default function ResponderDashboard() {
     setFeedState('idle');
     setFeedError(null);
     hideSnack();
-    setTab('incoming');
     setLocationIssue(null);
     setMyLocation(null);
     setPopupId(null);
+    setMapItemId(null);
     seenAlerts.current = new Set();
     setAccountOpen(false);
   }
@@ -432,11 +597,10 @@ export default function ResponderDashboard() {
       const result = await api(`/api/emergencies/${item.id}/accept`, { method: 'PATCH', body: { responder_id: currentId } });
       setPopupId(null);
       notify('ok', result.message);
-      setTab('accepted');
-      await loadFeed(currentId, null);
+      await loadFeed(currentId);
     } catch (error) {
       notify('error', error.message);
-      if (error.status === 403) syncAndLoad();
+      if (error.status === 403) syncLocation();
     } finally {
       setItemBusy(item.id, null);
     }
@@ -448,7 +612,7 @@ export default function ResponderDashboard() {
       await api(`/api/emergencies/${item.id}/reject`, { method: 'PATCH', body: { responder_id: currentId } });
       setPopupId(null);
       notify('info', `Alert #${item.id} declined for your account. Other eligible responders remain notified.`);
-      await loadFeed(currentId, null);
+      await loadFeed(currentId);
     } catch (error) {
       notify('error', error.message);
     } finally {
@@ -456,44 +620,99 @@ export default function ResponderDashboard() {
     }
   }
 
-  async function markHandled() {
-    const item = handledTarget;
-    if (!item) return;
-    setItemBusy(item.id, 'handled');
+  async function runConfirmed() {
+    if (!confirm) return;
+    const { kind, item } = confirm;
+    setItemBusy(item.id, kind === 'cannot' ? 'cannot' : kind);
     try {
-      await api(`/api/emergencies/${item.id}/handled`, { method: 'PATCH', body: { responder_id: currentId } });
-      notify('ok', `Emergency #${item.id} marked as handled. The caller and other responders were notified.`);
-      await loadFeed(currentId, null);
+      if (kind === 'handled') {
+        await api(`/api/emergencies/${item.id}/handled`, { method: 'PATCH', body: { responder_id: currentId } });
+        notify('ok', `Emergency #${item.id} marked as handled. The caller and other responders were notified.`);
+      } else if (kind === 'ambulance') {
+        await api(`/api/emergencies/${item.id}/ambulance-status`, {
+          method: 'PATCH',
+          body: { ambulance_arrived: true, responder_id: currentId },
+        });
+        notify('ok', 'Ambulance marked as arrived. The caller and other responders were told.');
+      } else {
+        await api(`/api/emergencies/${item.id}/reject`, { method: 'PATCH', body: { responder_id: currentId } });
+        notify('info', "Okay. The caller was told you can't make it, and other responders stay alerted.");
+      }
+      await loadFeed(currentId);
     } catch (error) {
       notify('error', error.message);
     } finally {
       setItemBusy(item.id, null);
-      setHandledTarget(null);
+      setConfirm(null);
     }
   }
 
   // ---------- derived lists ----------
   const items = useMemo(() => feed?.emergencies ?? [], [feed]);
-  const lists = useMemo(
-    () => ({
-      incoming: items.filter((item) => item.responder_status === 'incoming'),
-      accepted: items.filter((item) => item.responder_status === 'accepted'),
-      declined: items.filter((item) => item.responder_status === 'rejected'),
-    }),
+  const missions = useMemo(() => items.filter((item) => item.responder_status === 'accepted'), [items]);
+  const incoming = useMemo(
+    () => items.filter((item) => item.responder_status === 'incoming' && item.status !== 'resolved'),
     [items],
   );
-  const unresolvedIncoming = lists.incoming.filter((item) => item.status !== 'resolved').length;
-  const shown = lists[tab];
+  const declined = useMemo(
+    () => items.filter((item) => item.responder_status === 'rejected' && item.status !== 'resolved'),
+    [items],
+  );
+  const unresolvedIncoming = incoming.length;
 
-  // Pop up the newest unseen alert that nobody has taken yet.
+  // Tell me when someone joins as my backup, or when my role on an emergency changes.
+  const teamSeen = useRef(new Map()); // emergency id -> { role, ids }
+  useEffect(() => {
+    if (!feed) return;
+    const seen = teamSeen.current;
+    for (const item of missions) {
+      if (item.status === 'resolved') continue;
+      const role = item.responder_assignment_role;
+      const team = item.accepted_responders ?? [];
+      const ids = new Set(team.map((responder) => responder.id));
+      const before = seen.get(item.id);
+      seen.set(item.id, { role, ids });
+      if (!before) continue; // first sighting: nothing changed yet
+
+      if (before.role !== role) {
+        if (role === 'primary') {
+          notify('ok', `You're now the primary responder for emergency #${item.id}. Head to the scene.`);
+        } else {
+          const lead = team.find((responder) => responder.assignment_role === 'primary');
+          notify('info', `${lead?.name ?? 'Another responder'} is closer and now leads emergency #${item.id}. You're backup.`);
+        }
+        chime();
+        continue;
+      }
+      if (role === 'primary') {
+        const joined = team.filter((responder) => responder.id !== currentId && !before.ids.has(responder.id));
+        if (joined.length) {
+          const names = joined.map((responder) => `${responder.name}${responder.role ? ` (${responder.role})` : ''}`).join(' and ');
+          notify('ok', `${names} joined you as backup on emergency #${item.id}.`);
+          chime();
+        }
+      }
+    }
+  }, [feed, missions, currentId, notify]);
+
+  useEffect(() => {
+    teamSeen.current = new Map();
+  }, [currentId]);
+
+  // Refresh the record whenever something I took part in changes state.
+  const recordKey = missions.map((item) => `${item.id}:${item.status}:${item.responder_assignment_role}`).join('|');
+  const impact = useImpact(currentId, `${recordKey}:${impactOpen}`);
+  const mapItem = mapItemId ? missions.find((item) => item.id === mapItemId) ?? null : null;
+
+  // Pop up the newest unseen alert that nobody has taken yet, and make a noise about it.
   useEffect(() => {
     if (!online || !feed) return;
-    const fresh = lists.incoming.filter(
-      (item) => item.status !== 'resolved' && item.accepted_count === 0 && !seenAlerts.current.has(item.id),
-    );
-    lists.incoming.forEach((item) => seenAlerts.current.add(item.id));
-    if (fresh.length) setPopupId((currentPopup) => currentPopup ?? fresh[0].id);
-  }, [feed, online, lists]);
+    const fresh = incoming.filter((item) => item.accepted_count === 0 && !seenAlerts.current.has(item.id));
+    incoming.forEach((item) => seenAlerts.current.add(item.id));
+    if (!fresh.length) return;
+    setPopupId((currentPopup) => currentPopup ?? fresh[0].id);
+    if (document.visibilityState === 'hidden') showLocalAlert(fresh[0], emergencyTypeLabel(fresh[0].emergency_type));
+  }, [feed, online, incoming]);
 
   const popupItem = popupId ? items.find((item) => item.id === popupId) : null;
   useEffect(() => {
@@ -501,6 +720,13 @@ export default function ResponderDashboard() {
       setPopupId(null);
     }
   }, [popupId, popupItem]);
+
+  const popupOpen = Boolean(popupItem) && online;
+  useEffect(() => {
+    if (popupOpen) startAlertLoop();
+    else stopAlertLoop();
+    return stopAlertLoop;
+  }, [popupOpen]);
 
   useEffect(() => {
     document.title =
@@ -514,180 +740,54 @@ export default function ResponderDashboard() {
     [],
   );
 
-  function onTabKeyDown(event) {
-    const index = TABS.findIndex((item) => item.key === tab);
-    let next = null;
-    if (event.key === 'ArrowRight') next = TABS[(index + 1) % TABS.length];
-    if (event.key === 'ArrowLeft') next = TABS[(index - 1 + TABS.length) % TABS.length];
-    if (event.key === 'Home') next = TABS[0];
-    if (event.key === 'End') next = TABS[TABS.length - 1];
-    if (next) {
-      event.preventDefault();
-      setTab(next.key);
-      tabRefs.current[next.key]?.focus();
-    }
-  }
+  // ---------- render ----------
+  const needsAttention = online && readiness.problems.length > 0;
 
-  const mapMarkers = [
-    ...shown.map((item) => ({
-      id: item.id,
-      kind: 'alert',
-      lat: item.latitude,
-      lng: item.longitude,
-      title: `${emergencyTypeLabel(item.emergency_type)} #${item.id}`,
-      popup: `${emergencyTypeLabel(item.emergency_type)} #${item.id} · ${Number(item.distance_km).toFixed(1)} km`,
-    })),
-    ...(myLocation ? [{ id: 'me', kind: 'self', lat: myLocation.latitude, lng: myLocation.longitude, title: 'You' }] : []),
-  ];
-
-  // ---------- render helpers ----------
   const header = current && (
-    <div className="flex h-16 items-center gap-2 px-3">
-      <button
-        type="button"
-        onClick={() => setAccountOpen(true)}
-        aria-haspopup="dialog"
-        className="flex min-w-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-3 text-left hover:bg-navy-50"
-      >
-        <Avatar name={current.name} size={40} />
-        <span className="min-w-0">
-          <span className="block truncate font-extrabold leading-tight">{current.name}</span>
-          <span className="flex items-center gap-1.5 text-xs text-ink-3">
-            {current.role}
-            {current.verified && <BadgeCheck size={14} aria-label="Verified" className="text-mint-700" />}
-          </span>
-        </span>
-        <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink-3" />
-      </button>
-      <HelpIconButton className="ml-auto lg:hidden" />
-    </div>
-  );
-
-  const mapArea = online ? (
-    <MapView
-      height="100%"
-      rounded="rounded-none"
-      label="Map of alerts in the current list"
-      markers={mapMarkers}
-      bottomInset={24}
-      emptyText="Getting your location…"
-      overlay={
-        <span className="chip chip-float">
-          <span className="h-2 w-2 rounded-full bg-mint-500" aria-hidden="true" />
-          Online
-          <span className="font-semibold text-ink-3 tnum">
-            · {unresolvedIncoming} new {unresolvedIncoming === 1 ? 'alert' : 'alerts'}
-          </span>
-        </span>
-      }
-    />
-  ) : (
-    <OfflinePanel onGoOnline={goOnline} busy={toggling} />
-  );
-
-  const listSection = (
-    <section aria-labelledby="alerts-title" className="mt-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="alerts-title" className="section-title">
-          Alerts
-        </h2>
+    <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-4">
         <button
           type="button"
-          className="btn btn-soft btn-sm"
-          onClick={syncAndLoad}
-          disabled={!online || feedState === 'loading'}
-          aria-label="Refresh alerts"
+          onClick={() => setAccountOpen(true)}
+          aria-haspopup="dialog"
+          className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left hover:bg-navy-50"
         >
-          <RefreshCw size={15} aria-hidden="true" className={feedState === 'loading' ? 'animate-spin' : ''} />
-          Refresh
+          <Avatar name={current.name} size={38} />
+          <span className="hidden min-w-0 sm:block">
+            <span className="block max-w-32 truncate font-extrabold leading-tight">{current.name}</span>
+            <span className="block text-xs text-ink-3">{current.role}</span>
+          </span>
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3" />
         </button>
-      </div>
-
-      <div role="tablist" aria-label="Alert lists" className="flex gap-1 rounded-full bg-navy-50 p-1" onKeyDown={onTabKeyDown}>
-        {TABS.map((item) => {
-          const selected = tab === item.key;
-          const count = lists[item.key].length;
-          return (
+        <div className="ml-auto flex items-center gap-1.5">
+          {needsAttention && (
             <button
-              key={item.key}
-              ref={(element) => {
-                tabRefs.current[item.key] = element;
-              }}
               type="button"
-              role="tab"
-              id={`tab-${item.key}`}
-              aria-selected={selected}
-              aria-controls={`panel-${item.key}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setTab(item.key)}
-              className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-bold transition ${
-                selected ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'
-              }`}
+              onClick={() => setReadinessOpen(true)}
+              className="flex h-10 items-center gap-1.5 rounded-full bg-warn-50 px-3 text-sm font-extrabold text-warn-700 ring-1 ring-warn-200"
+              aria-label={`${readiness.problems.length} thing${readiness.problems.length === 1 ? '' : 's'} to check so alerts reach you`}
             >
-              {item.label}
-              {item.srExtra && <span className="sr-only">{item.srExtra}</span>}
-              <span
-                className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 tnum ${
-                  item.key === 'incoming' && unresolvedIncoming > 0 ? 'bg-urgent-600 text-white' : selected ? 'bg-navy-100 text-navy-800' : 'bg-navy-100/70'
-                }`}
-              >
-                {count}
-              </span>
+              <TriangleAlert size={16} aria-hidden="true" />
+              <span className="hidden min-[400px]:inline">Check alerts</span>
             </button>
-          );
-        })}
+          )}
+          {current.verified && (
+            <button
+              type="button"
+              onClick={() => setImpactOpen(true)}
+              aria-haspopup="dialog"
+              className="flex h-10 items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-extrabold text-urgent-700 ring-1 ring-line hover:bg-white"
+            >
+              <HandHeart size={17} aria-hidden="true" />
+              <span className="hidden sm:inline">Your impact</span>
+              <span className="sr-only sm:hidden">Your impact</span>
+            </button>
+          )}
+          {current.verified && <OnlineToggle online={online} busy={toggling} onToggle={() => (online ? goOffline() : goOnline())} />}
+          <HelpIconButton className="lg:hidden" />
+        </div>
       </div>
-
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-4" tabIndex={0}>
-        {!online ? (
-          <EmptyState icon={Power} title="You're offline">
-            Go online to share your location and receive emergency alerts near you.
-          </EmptyState>
-        ) : feedState === 'loading' && !feed ? (
-          <div className="flex items-center justify-center gap-3 py-14" role="status">
-            <Spinner size={22} className="text-navy-700" />
-            <span className="font-bold">Checking for nearby alerts…</span>
-          </div>
-        ) : feedState === 'error' && !feed ? (
-          <Notice
-            tone="error"
-            title="We couldn't load alerts"
-            action={
-              <button type="button" className="btn btn-light btn-sm" onClick={syncAndLoad}>
-                Try again
-              </button>
-            }
-          >
-            {feedError}
-          </Notice>
-        ) : shown.length === 0 ? (
-          <EmptyState icon={tab === 'incoming' ? ShieldCheck : Inbox} title={EMPTY_TEXT[tab].title}>
-            {EMPTY_TEXT[tab].body}
-          </EmptyState>
-        ) : (
-          <ul className="flex flex-col gap-3.5">
-            {shown.map((item) => (
-              <li key={item.id}>
-                <AlertCard
-                  item={item}
-                  online={online}
-                  busyAction={busy[item.id]}
-                  now={now}
-                  onAccept={accept}
-                  onDecline={decline}
-                  onHandled={setHandledTarget}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {feedState === 'error' && feed && (
-          <p className="mt-3 text-sm font-semibold text-warn-700" role="status">
-            Couldn't refresh just now. Showing the last update.
-          </p>
-        )}
-      </div>
-    </section>
+    </header>
   );
 
   // ---------- states without a usable account ----------
@@ -770,80 +870,173 @@ export default function ResponderDashboard() {
     );
   }
 
+  const body = (
+    <div className="mx-auto max-w-6xl px-4 pb-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
+    <div className="space-y-5">
+      {online && locationIssue && (
+        <Notice tone="warn" icon={LocateOff}>
+          {LOCATION_WARNINGS[locationIssue] ?? LOCATION_WARNINGS.unavailable}
+        </Notice>
+      )}
+      {online && feed && feed.location_status !== 'fresh' && feed.message && (
+        <Notice tone="warn" icon={LocateOff}>
+          {feed.message}
+        </Notice>
+      )}
+
+      {!online ? (
+        <section aria-label="Offline" className="card flex flex-col items-center rounded-[1.75rem] px-6 py-12 text-center">
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-navy-50 text-ink-3">
+            <Power size={34} aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-2xl">You're offline</h2>
+          <p className="mt-1 max-w-xs text-sm text-ink-3">Go online to share your location and get emergency alerts near you.</p>
+          <button type="button" className="btn btn-mint btn-lg mt-6" onClick={goOnline} disabled={toggling}>
+            {toggling ? <Spinner size={20} /> : <Power size={20} aria-hidden="true" />}
+            Go online
+          </button>
+        </section>
+      ) : feedState === 'loading' && !feed ? (
+        <div className="flex items-center justify-center gap-3 py-16" role="status">
+          <Spinner size={22} className="text-navy-700" />
+          <span className="font-bold">Checking for nearby alerts…</span>
+        </div>
+      ) : feedState === 'error' && !feed ? (
+        <Notice
+          tone="error"
+          title="We couldn't load alerts"
+          action={
+            <button type="button" className="btn btn-light btn-sm" onClick={refreshFeed}>
+              <RefreshCw size={15} aria-hidden="true" />
+              Try again
+            </button>
+          }
+        >
+          {feedError}
+        </Notice>
+      ) : (
+        <>
+          {missions.length > 0 && (
+            <section aria-labelledby="missions-title" className="space-y-3">
+              <h2 id="missions-title" className="section-title">
+                You are responding
+              </h2>
+              {missions.map((item) => (
+                <MissionCard
+                  key={item.id}
+                  item={item}
+                  myId={currentId}
+                  myName={current?.name}
+                  now={now}
+                  busyAction={busy[item.id]}
+                  onMap={(target) => setMapItemId(target.id)}
+                  onAmbulance={(target) => setConfirm({ kind: 'ambulance', item: target })}
+                  onHandled={(target) => setConfirm({ kind: 'handled', item: target })}
+                  onCannot={(target) => setConfirm({ kind: 'cannot', item: target })}
+                />
+              ))}
+            </section>
+          )}
+
+          {incoming.length > 0 && (
+            <section aria-labelledby="new-alerts-title">
+              <div className="mb-2.5 flex items-center gap-2">
+                <h2 id="new-alerts-title" className="section-title">
+                  New alerts
+                </h2>
+                <span className="min-w-6 rounded-full bg-urgent-600 px-1.5 text-center text-xs font-extrabold leading-6 text-white tnum">
+                  {incoming.length}
+                </span>
+                <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-ink-3 tnum" role="status">
+                  <span className={`h-2 w-2 rounded-full ${connected ? 'bg-mint-500' : 'bg-warn-700'}`} aria-hidden="true" />
+                  {connected ? 'Live' : 'Reconnecting…'}
+                </span>
+              </div>
+              <ul className="grid gap-4 md:grid-cols-2">
+                {incoming.map((item) => (
+                  <li key={item.id}>
+                    <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {missions.length === 0 && incoming.length === 0 && (
+            <ListeningHero lastSync={lastSync} connected={connected} pushReady={readiness.pushReady} wakeHeld={wakeHeld} />
+          )}
+
+          {feedState === 'error' && feed && (
+            <p className="text-sm font-semibold text-warn-700" role="status">
+              Couldn't refresh just now. Showing the last update.
+            </p>
+          )}
+
+          {declined.length > 0 && (
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full px-2 py-2 text-sm font-bold text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
+                <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                Declined <span className="tnum">({declined.length})</span>
+              </summary>
+              <ul className="mt-2 grid gap-4 md:grid-cols-2">
+                {declined.map((item) => (
+                  <li key={item.id}>
+                    <AlertCard item={item} online={online} busyAction={busy[item.id]} now={now} onAccept={accept} onDecline={decline} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+
+    <aside aria-label="Your shift" className="mt-6 space-y-4 lg:sticky lg:top-20 lg:mt-0">
+      <CoverageCard online={online} location={myLocation} connected={connected} />
+      <ReadinessCard online={online} readiness={readiness} onOpen={() => setReadinessOpen(true)} />
+      <ImpactTeaser record={impact} onOpen={() => setImpactOpen(true)} />
+    </aside>
+    </div>
+  );
+
+  const confirmItem = confirm?.item ?? null;
+  const confirmBusy = Boolean(confirmItem && busy[confirmItem.id]);
+
   return (
     <AppShell bare>
       {simpleBody ? (
         <div className="mx-auto max-w-xl px-4">
-          {header ?? (
-            <div className="flex h-16 items-center px-1">
-              <h1 className="text-xl">Responder</h1>
-              <HelpIconButton className="ml-auto lg:hidden" />
-            </div>
-          )}
+          <div className="flex h-16 items-center px-1">
+            <h1 className="text-xl">{current ? current.name : 'Responder'}</h1>
+            <HelpIconButton className="ml-auto lg:hidden" />
+          </div>
           {current && <h1 className="sr-only">Responder dashboard</h1>}
           <div className="pt-2">{simpleBody}</div>
         </div>
       ) : (
-        <div className="lg:flex lg:h-dvh">
+        <>
           <h1 className="sr-only">Responder dashboard</h1>
-          {/* Map / offline panel */}
-          <div className="relative h-[36dvh] min-h-64 lg:order-2 lg:h-dvh lg:flex-1">{mapArea}</div>
-
-          {/* Panel */}
-          <div className="relative z-[800] -mt-6 rounded-t-[1.75rem] bg-bg pb-4 lg:order-1 lg:mt-0 lg:w-[480px] lg:shrink-0 lg:overflow-y-auto lg:rounded-none lg:border-r lg:border-line">
-            <div className="sheet-handle lg:hidden" aria-hidden="true" />
-            {header}
-            <div className="px-4">
-              <section aria-label="Availability" className="card flex items-center gap-3.5 p-4">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${online ? 'bg-mint-50 text-mint-700' : 'bg-navy-50 text-ink-3'}`}>
-                  <Power size={22} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-extrabold">{online ? "You're online" : "You're offline"}</p>
-                  <p className="text-xs text-ink-3 tnum">
-                    {online
-                      ? lastSync
-                        ? `Location and alerts updated ${formatISTTime(lastSync)}`
-                        : 'Getting your location…'
-                      : 'Go online to receive nearby alerts.'}
-                  </p>
-                </div>
-                <Switch
-                  checked={online}
-                  onChange={(next) => (next ? goOnline() : goOffline())}
-                  disabled={toggling}
-                  busy={toggling}
-                  label="Available for alerts"
-                />
-              </section>
-
-              {online && locationIssue && (
-                <Notice tone="warn" icon={LocateOff} className="mt-3">
-                  {LOCATION_WARNINGS[locationIssue] ?? LOCATION_WARNINGS.unavailable}
-                </Notice>
-              )}
-              {online && feed && feed.location_status !== 'fresh' && feed.message && (
-                <Notice tone="warn" icon={LocateOff} className="mt-3">
-                  {feed.message}
-                </Notice>
-              )}
-
-              {listSection}
-            </div>
-          </div>
-        </div>
+          {header}
+          {body}
+        </>
       )}
 
       <Snackbar snack={snack} onClose={hideSnack} />
 
       <NewAlertSheet
-        item={popupItem && popupItem.responder_status === 'incoming' ? popupItem : null}
+        item={popupOpen ? popupItem : null}
         now={now}
         busyAction={popupItem ? busy[popupItem.id] : null}
         onAccept={accept}
         onDecline={decline}
         onClose={() => setPopupId(null)}
       />
+
+      <MissionMapSheet item={mapItem} myLocation={myLocation} onClose={() => setMapItemId(null)} />
+
+      <ReadinessSheet open={readinessOpen} onClose={() => setReadinessOpen(false)} readiness={readiness} />
+
+      <ImpactSheet open={impactOpen} onClose={() => setImpactOpen(false)} record={impact} name={current?.name} />
 
       <AccountSheet
         open={accountOpen}
@@ -854,16 +1047,42 @@ export default function ResponderDashboard() {
       />
 
       <ConfirmSheet
-        open={Boolean(handledTarget)}
+        open={confirm?.kind === 'handled'}
         icon={ShieldCheck}
         tone="mint"
         title="Mark this emergency as handled?"
         confirmLabel="Yes, it's handled"
-        busy={Boolean(handledTarget && busy[handledTarget.id])}
-        onConfirm={markHandled}
-        onCancel={() => setHandledTarget(null)}
+        busy={confirmBusy}
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
       >
         <p>The caller and other responders will be told the situation is handled. This can't be undone.</p>
+      </ConfirmSheet>
+
+      <ConfirmSheet
+        open={confirm?.kind === 'ambulance'}
+        icon={Ambulance}
+        title="Has the ambulance arrived?"
+        confirmLabel="Yes, it's here"
+        busy={confirmBusy}
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
+      >
+        <p>Only confirm when the ambulance is physically at the scene. The caller and other responders will be told.</p>
+      </ConfirmSheet>
+
+      <ConfirmSheet
+        open={confirm?.kind === 'cannot'}
+        icon={UserRoundX}
+        tone="warn"
+        title="You can't make it?"
+        confirmLabel="Yes, I can't make it"
+        cancelLabel="Keep responding"
+        busy={confirmBusy}
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
+      >
+        <p>The caller will see that you are no longer coming, and we'll keep alerting other responders nearby.</p>
       </ConfirmSheet>
     </AppShell>
   );

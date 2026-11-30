@@ -16,6 +16,10 @@ console.log(
   `[avinya] AI guidance: ${config.geminiApiKey ? `enabled (${config.geminiModel})` : 'not configured (fallback steps will be shown)'}`,
 );
 
+console.log(
+  `[avinya] Push alerts: ${server.services.push.publicConfig().enabled ? 'enabled' : 'off (run "npm install" to add web-push, or set PUSH_ENABLED=false to silence)'}`,
+);
+
 let shuttingDown = false;
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {

@@ -89,7 +89,7 @@ export function Switch({ checked, onChange, disabled, label, busy }) {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        checked ? 'bg-mint-500' : 'bg-line-strong'
+        checked ? 'bg-mint-700' : 'bg-ink-3'
       }`}
     >
       <span

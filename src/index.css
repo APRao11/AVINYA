@@ -7,7 +7,8 @@
    (Call 108, Send alert). All text pairs meet WCAG AA.
    ------------------------------------------------------------------ */
 @theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Outfit Variable', 'Outfit', 'Inter Variable', system-ui, sans-serif;
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.35;
@@ -27,7 +28,7 @@
   --text-4xl--line-height: 1.05;
 
   /* Neutrals */
-  --color-bg: #f2f4f8;
+  --color-bg: #f4f8f8;
   --color-surface: #ffffff;
   --color-subtle: #f5f6fa;
   --color-line: #e3e7ef;
@@ -84,6 +85,45 @@
   --animate-sheet-up: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.25, 1);
   --animate-fade-in: fade-in 0.2s ease-out;
   --animate-snack-in: snack-in 0.25s cubic-bezier(0.2, 0.8, 0.25, 1);
+  --animate-ring-out: ring-out 3s cubic-bezier(0.2, 0.55, 0.3, 1) infinite;
+  --animate-radar-sweep: radar-sweep 4s linear infinite;
+  --animate-dash-flow: dash-flow 1.1s linear infinite;
+  --animate-beacon: beacon 1.6s ease-in-out infinite;
+
+  @keyframes ring-out {
+    0% {
+      transform: scale(0.15);
+      opacity: 0.7;
+    }
+    70% {
+      opacity: 0.18;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 0;
+    }
+  }
+  @keyframes radar-sweep {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes dash-flow {
+    to {
+      stroke-dashoffset: -22;
+    }
+  }
+  @keyframes beacon {
+    0%,
+    100% {
+      transform: scale(1);
+      box-shadow: 0 0 0 0 rgb(31 191 131 / 0.55);
+    }
+    50% {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 10px rgb(31 191 131 / 0);
+    }
+  }
 
   @keyframes ping-slow {
     0% {
@@ -133,7 +173,9 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    background: var(--color-bg);
+    /* Colourful but light: mint, sky and peach, so the app never looks plain white. */
+    background: linear-gradient(135deg, #dff6ec 0%, #e7efff 45%, #fde9e4 100%);
+    background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
@@ -141,11 +183,36 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }
+  /* Decorative backdrop behind every page: an illustrated neighbourhood map (streets, parks, pins,
+     responders, a heartbeat line, crosses and hearts) over the colour gradient, with a soft light veil
+     in the middle so text stays easy to read. Fixed, behind all content. */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    background: url('/backdrop.svg') center / cover no-repeat;
+  }
+  body::after {
+    background: radial-gradient(ellipse 60% 55% at 50% 48%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 70%);
+  }
+  @media print {
+    body::before,
+    body::after {
+      display: none;
+    }
+  }
+
   h1,
   h2,
   h3 {
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   p {
@@ -313,6 +380,7 @@
     background: var(--color-surface);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
+    border: 1px solid rgb(18 23 41 / 0.04);
   }
   .card-flat {
     background: var(--color-surface);
@@ -320,9 +388,13 @@
     border: 1px solid var(--color-line);
   }
   .section-title {
+    font-family: var(--font-display);
     font-size: var(--text-lg);
-    font-weight: 800;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .font-display {
+    font-family: var(--font-display);
   }
   .kicker {
     font-size: var(--text-xs);
@@ -548,4 +620,20 @@ dialog.sheet [tabindex='-1']:focus {
   border-radius: 999px;
   background: rgb(47 111 228 / 0.22);
   animation: var(--animate-ping-slow);
+}
+
+/* Animated dashed route between responder and scene on the map. Keyframes live outside @theme so they
+   are always emitted, even though no utility class references them. */
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+.route-line {
+  animation: route-flow 1.1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-line {
+    animation: none;
+  }
 }

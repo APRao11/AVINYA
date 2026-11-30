@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- AVINYA backdrop: a light, friendly "neighbourhood map" with help converging on a pin.
+       Decorative only. Soft colours at low opacity so text and cards on top stay easy to read. -->
+  <defs>
+    <radialGradient id="glowMint" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7fe0b8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7fe0b8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowSky" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#9cbcff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#9cbcff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPeach" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffb3a7" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffb3a7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowLilac" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#c8b8ff" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#c8b8ff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pin">
+      <path d="M0 0c-14-15-22-27-22-39a22 22 0 0 1 44 0c0 12-8 24-22 39z" fill="#ef4f57"/>
+      <circle cx="0" cy="-39" r="8" fill="#fff"/>
+    </g>
+    <g id="responder">
+      <circle r="17" fill="#fff"/>
+      <circle r="12" fill="#1fbf83"/>
+      <path d="M-5 0h10M0 -5v10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <path id="cross" d="M-4-12h8v8h8v8h-8v8h-8v-8h-8v-8h8z"/>
+    <path id="heart" d="M0 10C-14 0-16-8-11-13c4-4 9-2 11 2 2-4 7-6 11-2 5 5 3 13-11 23z"/>
+  </defs>
+
+  <!-- Colour glows -->
+  <circle cx="120" cy="80" r="420" fill="url(#glowMint)"/>
+  <circle cx="1360" cy="120" r="440" fill="url(#glowSky)"/>
+  <circle cx="1280" cy="860" r="420" fill="url(#glowPeach)"/>
+  <circle cx="160" cy="860" r="380" fill="url(#glowLilac)"/>
+  <circle cx="720" cy="470" r="360" fill="url(#glowMint)" opacity="0.45"/>
+
+  <!-- Parks -->
+  <g fill="#bff0d8" opacity="0.55">
+    <rect x="60" y="300" width="210" height="150" rx="36"/>
+    <rect x="1150" y="560" width="230" height="140" rx="40"/>
+    <rect x="980" y="40" width="160" height="110" rx="32"/>
+  </g>
+  <!-- Lake -->
+  <path d="M1190 330c40-40 140-34 170 10s-10 104-80 106-130-76-90-116z" fill="#cfe0ff" opacity="0.6"/>
+
+  <!-- Main roads -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+    <path d="M-40 240 C 260 200, 420 300, 720 260 S 1180 160, 1500 220" stroke-width="22"/>
+    <path d="M-40 640 C 300 600, 520 700, 860 640 S 1240 560, 1500 610" stroke-width="22"/>
+    <path d="M330 -40 C 300 220, 380 460, 340 940" stroke-width="20"/>
+    <path d="M1060 -40 C 1100 260, 1020 520, 1080 940" stroke-width="20"/>
+  </g>
+  <!-- Side streets -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" opacity="0.7" stroke-width="9">
+    <path d="M0 420 H 330"/>
+    <path d="M340 470 C 520 450, 600 500, 780 470"/>
+    <path d="M1080 420 H 1440"/>
+    <path d="M560 -20 V 250"/>
+    <path d="M820 640 V 920"/>
+    <path d="M180 640 V 920"/>
+    <path d="M1240 -20 V 200"/>
+    <path d="M1080 780 H 1440"/>
+    <path d="M0 110 H 330"/>
+  </g>
+
+  <!-- Radar rings around the emergency -->
+  <g fill="none" stroke="#1fbf83" stroke-width="2" opacity="0.28">
+    <circle cx="1260" cy="250" r="70"/>
+    <circle cx="1260" cy="250" r="120" stroke-dasharray="3 9" stroke-linecap="round"/>
+    <circle cx="190" cy="640" r="64"/>
+    <circle cx="190" cy="640" r="110" stroke-dasharray="3 9" stroke-linecap="round"/>
+  </g>
+
+  <!-- Routes: responders heading to the pins -->
+  <g fill="none" stroke="#161e45" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" opacity="0.22">
+    <path d="M1080 120 C 1150 150, 1200 200, 1260 238"/>
+    <path d="M1390 360 C 1350 320, 1300 280, 1268 252"/>
+    <path d="M340 520 C 290 570, 230 610, 196 630"/>
+  </g>
+
+  <!-- Pins and responders -->
+  <g opacity="0.55">
+    <use href="#pin" x="1260" y="250"/>
+    <use href="#pin" x="190" y="640"/>
+  </g>
+  <g opacity="0.6">
+    <use href="#responder" x="1080" y="120"/>
+    <use href="#responder" x="1390" y="360"/>
+    <use href="#responder" x="340" y="520"/>
+    <use href="#responder" x="560" y="90"/>
+    <use href="#responder" x="880" y="760"/>
+  </g>
+
+  <!-- Heartbeat line -->
+  <path d="M-20 790 H 380 l 24 -46 l 26 92 l 26 -120 l 24 74 H 640" fill="none" stroke="#ef4f57" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+  <path d="M820 60 H 940 l 16 -30 l 18 60 l 18 -76 l 16 46 H 1000" fill="none" stroke="#2f6fe4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.2"/>
+
+  <!-- Small crosses and hearts -->
+  <g fill="#1fbf83" opacity="0.28">
+    <use href="#cross" x="620" y="160"/>
+    <use href="#cross" x="1400" y="520"/>
+    <use href="#cross" x="90" y="200"/>
+    <use href="#cross" x="960" y="860"/>
+  </g>
+  <g fill="#ef4f57" opacity="0.25">
+    <use href="#heart" x="460" y="860"/>
+    <use href="#heart" x="1180" y="480"/>
+    <use href="#heart" x="40" y="540"/>
+    <use href="#heart" x="760" y="40"/>
+  </g>
+  <g fill="#2f6fe4" opacity="0.22">
+    <use href="#cross" x="1000" y="340"/>
+    <use href="#heart" x="1360" y="700"/>
+  </g>
+</svg>

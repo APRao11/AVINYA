@@ -7,8 +7,11 @@ function extractId(payload) {
   return parsePositiveInt(payload);
 }
 
-/** Wires Socket.IO room membership and returns the emitter used by services. */
-export function createRealtime(io) {
+/**
+ * Wires Socket.IO room membership and returns the emitter used by services.
+ * `onEmit(emergencyId, reason, responderIds, extra)` lets other channels (Web Push) follow the same events.
+ */
+export function createRealtime(io, { onEmit } = {}) {
   if (io) {
     io.on('connection', (socket) => {
       const roomHandler = (prefix, action) => (payload) => {
@@ -30,12 +33,18 @@ export function createRealtime(io) {
      * Socket.IO de-duplicates sockets that are in more than one of the target rooms.
      */
     emitEmergencyUpdate(emergencyId, reason, responderIds = [], extra = {}) {
-      if (!io) return;
-      const rooms = [
-        `emergency:${emergencyId}`,
-        ...[...new Set(responderIds)].filter(Boolean).map((responderId) => `responder:${responderId}`),
-      ];
-      io.to(rooms).emit('emergency:update', { emergencyId, reason, ...extra });
+      if (io) {
+        const rooms = [
+          `emergency:${emergencyId}`,
+          ...[...new Set(responderIds)].filter(Boolean).map((responderId) => `responder:${responderId}`),
+        ];
+        io.to(rooms).emit('emergency:update', { emergencyId, reason, ...extra });
+      }
+      try {
+        onEmit?.(emergencyId, reason, responderIds, extra);
+      } catch (error) {
+        console.error('[realtime] onEmit failed:', error);
+      }
     },
   };
 }

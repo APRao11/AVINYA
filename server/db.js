@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS emergencies (
   primary_responder_eta_minutes INTEGER,
   primary_eta_method TEXT,
   ambulance_arrival_status TEXT,
+  ambulance_reported_by_type TEXT,
+  ambulance_reported_by_id INTEGER,
+  ambulance_reported_by_name TEXT,
+  ambulance_reported_at TEXT,
   resolved_at TEXT,
   handled_by_type TEXT,
   handled_by_name TEXT
@@ -60,6 +64,30 @@ CREATE TABLE IF NOT EXISTS emergency_responses (
   eta_method TEXT,
   UNIQUE (emergency_id, responder_id)
 );
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  responder_id INTEGER NOT NULL,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_push_responder ON push_subscriptions (responder_id);
+
+-- A responder's permanent record. Emergencies are deleted shortly after they end (privacy), so what
+-- each responder did is copied here: no photos, locations or caller details, only what they did.
+CREATE TABLE IF NOT EXISTS responder_activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  responder_id INTEGER NOT NULL,
+  emergency_id INTEGER NOT NULL,
+  emergency_type TEXT,
+  kind TEXT NOT NULL,
+  role TEXT,
+  response_seconds INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_activity_responder ON responder_activity (responder_id);
 `;
 
 // Columns that older databases may be missing. ALTER TABLE ADD COLUMN only allows constant defaults.
@@ -97,6 +125,10 @@ const COLUMN_UPGRADES = {
     primary_responder_eta_minutes: 'INTEGER',
     primary_eta_method: 'TEXT',
     ambulance_arrival_status: 'TEXT',
+    ambulance_reported_by_type: 'TEXT',
+    ambulance_reported_by_id: 'INTEGER',
+    ambulance_reported_by_name: 'TEXT',
+    ambulance_reported_at: 'TEXT',
     resolved_at: 'TEXT',
     handled_by_type: 'TEXT',
     handled_by_name: 'TEXT',

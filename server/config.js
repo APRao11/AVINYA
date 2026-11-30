@@ -37,5 +37,10 @@ export function loadConfig(overrides = {}) {
     cleanupIntervalMs: pick(overrides.cleanupIntervalMs, 60 * 1000),
     serveClient: pick(overrides.serveClient, true),
     logRequests: pick(overrides.logRequests, true),
+    // Web Push for responder alerts. Keys are generated and stored next to the database if not provided.
+    pushEnabled: pick(overrides.pushEnabled, env.PUSH_ENABLED === 'false' ? false : true),
+    vapidPublicKey: String(pick(overrides.vapidPublicKey, env.VAPID_PUBLIC_KEY, '') ?? '').trim(),
+    vapidPrivateKey: String(pick(overrides.vapidPrivateKey, env.VAPID_PRIVATE_KEY, '') ?? '').trim(),
+    vapidSubject: String(pick(overrides.vapidSubject, env.VAPID_SUBJECT, 'mailto:alerts@avinya.local')).trim(),
   };
 }

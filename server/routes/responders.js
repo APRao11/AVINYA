@@ -11,7 +11,7 @@ const DOCUMENT_TYPES = {
   'image/png': ['.png'],
 };
 
-export function responderRoutes({ responders, files }) {
+export function responderRoutes({ responders, files, records }) {
   const router = Router();
 
   const upload = multer({
@@ -74,6 +74,12 @@ export function responderRoutes({ responders, files }) {
   router.patch('/responders/:id/location', (req, res) => {
     res.json(responders.setLocation(requireId(req.params.id, 'responder id'), req.body ?? {}));
   });
+
+  if (records) {
+    router.get('/responders/:id/record', (req, res) => {
+      res.json(records.getRecord(requireId(req.params.id, 'responder id')));
+    });
+  }
 
   return router;
 }

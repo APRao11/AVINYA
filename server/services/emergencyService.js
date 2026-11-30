@@ -135,7 +135,16 @@ export function createEmergencyService({ db, realtime, photoStore }) {
     markResolved: db.prepare(`
       UPDATE emergencies SET status = 'resolved', resolved_at = ?, handled_by_type = ?, handled_by_name = ? WHERE id = ?
     `),
-    setAmbulance: db.prepare('UPDATE emergencies SET ambulance_arrival_status = ? WHERE id = ?'),
+    setAmbulance: db.prepare(`
+      UPDATE emergencies
+      SET ambulance_arrival_status = @status, ambulance_reported_by_type = @by_type, ambulance_reported_by_id = @by_id,
+          ambulance_reported_by_name = @by_name, ambulance_reported_at = @at
+      WHERE id = @id
+    `),
+    logActivity: db.prepare(`
+      INSERT INTO responder_activity (responder_id, emergency_id, emergency_type, kind, role, response_seconds, created_at)
+      VALUES (@responder_id, @emergency_id, @emergency_type, @kind, @role, @response_seconds, @created_at)
+    `),
     setDescription: db.prepare('UPDATE emergencies SET description = ? WHERE id = ?'),
     setStatus: db.prepare(`
       UPDATE emergencies SET status = @status,
@@ -159,6 +168,19 @@ export function createEmergencyService({ db, realtime, photoStore }) {
     const responder = sql.getUser.get(id);
     if (!responder) throw notFound('Responder account not found.');
     return responder;
+  }
+
+  /** Adds a line to a responder's permanent record (survives the emergency being cleaned up). */
+  function logActivity({ responderId, row, kind, role = null, responseSeconds = null, nowMs = Date.now() }) {
+    sql.logActivity.run({
+      responder_id: responderId,
+      emergency_id: row.id,
+      emergency_type: row.emergency_type ?? null,
+      kind,
+      role,
+      response_seconds: responseSeconds,
+      created_at: nowIso(nowMs),
+    });
   }
 
   function relatedResponderIds(row) {
@@ -233,6 +255,16 @@ export function createEmergencyService({ db, realtime, photoStore }) {
       primary_responder_eta_minutes: row.primary_responder_eta_minutes ?? null,
       primary_eta_method: row.primary_eta_method ?? null,
       ambulance_arrival_status: row.ambulance_arrival_status ?? null,
+      ambulance_reported_by_type: row.ambulance_reported_by_type ?? null,
+      ambulance_reported_by_id: row.ambulance_reported_by_id ?? null,
+      ambulance_reported_by_name: row.ambulance_reported_by_name ?? null,
+      ambulance_reported_by_role:
+        row.ambulance_reported_by_type === 'responder' && row.ambulance_reported_by_id
+          ? row.ambulance_reported_by_id === row.assigned_responder_id
+            ? 'primary'
+            : 'secondary'
+          : null,
+      ambulance_reported_at: row.ambulance_reported_at ?? null,
       resolved_at: row.resolved_at ?? null,
       handled_by_type: row.handled_by_type ?? null,
       handled_by_name: row.handled_by_name ?? null,
@@ -526,13 +558,29 @@ export function createEmergencyService({ db, realtime, photoStore }) {
     })();
 
     const updated = sql.getEmergency.get(emergencyId);
+    const isPrimary = primary.id === responderId;
+    const createdMs = parseTimestamp(updated.created_at);
+    logActivity({
+      responderId,
+      row: updated,
+      kind: 'accepted',
+      role: isPrimary ? 'primary' : 'secondary',
+      responseSeconds: createdMs === null ? null : Math.max(0, Math.round((nowMs - createdMs) / 1000)),
+      nowMs,
+    });
     realtime.emitEmergencyUpdate(
       emergencyId,
       'accepted',
       uniqueIds(parseIdList(updated.matched_responder_ids), parseIdList(updated.accepted_responder_ids)),
+      {
+        responder_id: responderId,
+        responder_name: responder.name,
+        responder_role: responder.role,
+        assignment_role: isPrimary ? 'primary' : 'secondary',
+        primary_responder_id: primary.id,
+      },
     );
 
-    const isPrimary = primary.id === responderId;
     return {
       message: isPrimary
         ? 'Emergency accepted. You are the Primary Responder based on the current ETA estimate.'
@@ -552,8 +600,10 @@ export function createEmergencyService({ db, realtime, photoStore }) {
     if (row.status === STATUS.RESOLVED) throw conflict('This emergency has already been marked as handled.');
 
     const nowMs = Date.now();
+    let withdrawn = false; // true when a responder who had already accepted says they can no longer make it
     db.transaction(() => {
       row = sql.getEmergency.get(emergencyId);
+      withdrawn = sql.getResponse.get(emergencyId, responderId)?.status === 'accepted';
       upsertResponse({ emergencyId, responderId, status: 'rejected', nowMs });
 
       const remaining = getAcceptedResponders(row);
@@ -591,9 +641,11 @@ export function createEmergencyService({ db, realtime, photoStore }) {
     })();
 
     const updated = sql.getEmergency.get(emergencyId);
-    realtime.emitEmergencyUpdate(emergencyId, 'rejected', relatedResponderIds(updated));
+    if (withdrawn) logActivity({ responderId, row: updated, kind: 'withdrew', nowMs });
+    realtime.emitEmergencyUpdate(emergencyId, 'rejected', relatedResponderIds(updated), { withdrawn });
     return {
       message: `Alert #${emergencyId} declined for your account. Other eligible responders remain notified.`,
+      withdrawn,
       emergency: serializeDetailed(updated, nowMs),
     };
   }
@@ -626,7 +678,20 @@ export function createEmergencyService({ db, realtime, photoStore }) {
       throw badRequest('Tell us who handled this emergency.');
     }
 
-    sql.markResolved.run(nowIso(), handledByType, handledByName, emergencyId);
+    const resolvedMs = Date.now();
+    db.transaction(() => {
+      sql.markResolved.run(nowIso(resolvedMs), handledByType, handledByName, emergencyId);
+      // Everyone still responding shares the outcome on their record.
+      for (const entry of sql.acceptedResponses.all(emergencyId)) {
+        logActivity({
+          responderId: entry.responder_id,
+          row,
+          kind: 'resolved',
+          role: entry.responder_id === row.assigned_responder_id ? 'primary' : 'secondary',
+          nowMs: resolvedMs,
+        });
+      }
+    })();
     const updated = sql.getEmergency.get(emergencyId);
     realtime.emitEmergencyUpdate(emergencyId, 'resolved', relatedResponderIds(updated), {
       handled_by_type: handledByType,
@@ -640,7 +705,27 @@ export function createEmergencyService({ db, realtime, photoStore }) {
       throw badRequest('ambulance_arrived must be true or false.');
     }
     loadEmergency(emergencyId);
-    sql.setAmbulance.run(body.ambulance_arrived ? AMBULANCE_STATUS.ARRIVED : AMBULANCE_STATUS.NOT_YET, emergencyId);
+    let reporter = { by_type: 'bystander', by_id: null, by_name: null };
+    if (body.responder_id !== undefined && body.responder_id !== null) {
+      // A responder reporting the ambulance must be verified and have accepted this emergency.
+      const responderId = parsePositiveInt(body.responder_id);
+      if (!responderId) throw badRequest('A valid responder_id is required.');
+      const responder = loadResponder(responderId);
+      const response = sql.getResponse.get(emergencyId, responderId);
+      if (responder.verified !== 1 || !response || response.status !== 'accepted') {
+        throw forbidden('Only responders who accepted this emergency can update the ambulance status.');
+      }
+      reporter = { by_type: 'responder', by_id: responderId, by_name: responder.name };
+    }
+    const arrived = body.ambulance_arrived;
+    sql.setAmbulance.run({
+      id: emergencyId,
+      status: arrived ? AMBULANCE_STATUS.ARRIVED : AMBULANCE_STATUS.NOT_YET,
+      by_type: arrived ? reporter.by_type : null,
+      by_id: arrived ? reporter.by_id : null,
+      by_name: arrived ? reporter.by_name : null,
+      at: arrived ? nowIso() : null,
+    });
     const updated = sql.getEmergency.get(emergencyId);
     realtime.emitEmergencyUpdate(emergencyId, 'ambulance-status-changed', relatedResponderIds(updated));
     return { emergency: serializeDetailed(updated) };

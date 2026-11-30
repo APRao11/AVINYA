@@ -12,10 +12,13 @@ import { createFileStore } from './lib/files.js';
 import { createRealtime } from './realtime.js';
 import { aiRoutes } from './routes/ai.js';
 import { emergencyRoutes } from './routes/emergencies.js';
+import { pushRoutes } from './routes/push.js';
 import { responderRoutes } from './routes/responders.js';
 import { createAiService } from './services/aiService.js';
 import { createCleanupService } from './services/cleanupService.js';
 import { createEmergencyService } from './services/emergencyService.js';
+import { createPushService } from './services/pushService.js';
+import { createRecordService } from './services/recordService.js';
 import { createResponderService } from './services/responderService.js';
 
 function errorHandler(config) {
@@ -42,7 +45,7 @@ function errorHandler(config) {
   };
 }
 
-export function createApp({ config, emergencies, responders, ai, files }) {
+export function createApp({ config, emergencies, responders, ai, files, push, records }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -68,8 +71,9 @@ export function createApp({ config, emergencies, responders, ai, files }) {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, ai_configured: Boolean(config.geminiApiKey) }));
   app.use('/api', emergencyRoutes({ emergencies }));
-  app.use('/api', responderRoutes({ responders, files }));
+  app.use('/api', responderRoutes({ responders, files, records }));
   app.use('/api', aiRoutes({ ai }));
+  if (push) app.use('/api', pushRoutes({ push }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
   // Serve the built client in production (`npm run build && npm start`).
@@ -97,14 +101,30 @@ export async function startServer(overrides = {}) {
   let app = null;
   const httpServer = http.createServer((req, res) => app(req, res));
   const io = new SocketServer(httpServer, { cors: { origin: config.clientOrigin } });
-  const realtime = createRealtime(io);
+  const logger = overrides.logger ?? console;
+
+  // Web Push follows the same events as Socket.IO, so a responder is reached even when the page is closed.
+  const push = createPushService({ db, config, logger, sender: overrides.pushSender });
+  const realtime = createRealtime(io, {
+    onEmit: (emergencyId, reason, responderIds, extra = {}) => {
+      if (reason === 'accepted') {
+        // Tell the primary responder (even with the app closed) that a backup has joined them.
+        push.notifyBackupJoined(emergencyId, extra).catch((error) => logger.warn?.(`[push] ${error.message}`));
+        return;
+      }
+      if (reason !== 'created' && reason !== 'radius-expanded') return;
+      push.notifyNewEmergency(emergencyId, responderIds).catch((error) => logger.warn?.(`[push] ${error.message}`));
+    },
+  });
 
   const emergencies = createEmergencyService({ db, realtime, photoStore: files });
   const responders = createResponderService({ db, config, files, realtime });
+  const records = createRecordService({ db });
   const ai = createAiService(config, overrides.aiClientFactory ? { clientFactory: overrides.aiClientFactory } : {});
-  const cleanup = createCleanupService({ db, files, realtime, logger: overrides.logger ?? console });
+  const cleanup = createCleanupService({ db, files, realtime, logger });
 
-  app = createApp({ config, emergencies, responders, ai, files });
+  app = createApp({ config, emergencies, responders, ai, files, push, records });
+  await push.init();
 
   cleanup.run();
   const cleanupTimer = setInterval(() => {
@@ -134,5 +154,5 @@ export async function startServer(overrides = {}) {
     db.close();
   }
 
-  return { app, httpServer, io, db, config, port, services: { emergencies, responders, ai, cleanup }, close };
+  return { app, httpServer, io, db, config, port, services: { emergencies, responders, ai, cleanup, push, records }, close };
 }

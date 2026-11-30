@@ -36,7 +36,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-[1100] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-nav lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-[1100] border-t border-white/60 bg-white/75 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-nav lg:hidden"
     >
       <div className="mx-auto flex max-w-md">
         {NAV.map((item) => (
@@ -52,7 +52,7 @@ function NavRail() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-y-0 left-0 z-[1100] hidden w-[88px] flex-col items-center border-r border-line bg-surface py-5 lg:flex"
+      className="fixed inset-y-0 left-0 z-[1100] hidden w-[88px] flex-col items-center border-r border-white/60 bg-white/65 backdrop-blur-md py-5 lg:flex"
     >
       <Link to="/" aria-label="AVINYA home" className="mb-8 rounded-2xl">
         <AppIcon size={44} />
@@ -75,7 +75,7 @@ function NavRail() {
 /** App bar. Shows the wordmark (home) or a title with an optional back arrow. */
 export function TopBar({ title, back, actions, logo = false, transparent = false }) {
   return (
-    <header className={`sticky top-0 z-[1050] ${transparent ? '' : 'bg-bg'}`}>
+    <header className={`sticky top-0 z-[1050] ${transparent ? '' : 'bg-white/60 backdrop-blur-md'}`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:px-4">
         {back && (
           <Link to={back} className="icon-btn" aria-label="Back">

@@ -16,7 +16,7 @@ const STEP_LABELS = ['Call 108', 'Type', 'Photo', 'Send'];
 
 function FlowHeader({ step, onBack, onClose }) {
   return (
-    <header className="sticky top-0 z-[1050] bg-bg">
+    <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-xl items-center gap-2 px-2 sm:px-4">
         {step > 1 ? (
           <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
@@ -209,7 +209,7 @@ export default function EmergencyFlow() {
       {phase === 'steps' ? (
         <FlowHeader step={step} onBack={() => setStep(step - 1)} onClose={exitToHome} />
       ) : (
-        <header className="sticky top-0 z-[1050] bg-bg">
+        <header className="sticky top-0 z-[1050] bg-white/60 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-xl items-center justify-end gap-2 px-2 sm:px-4">
             <HelpIconButton />
             <Call108Pill />
